@@ -53,3 +53,8 @@
 0130-lib-fix-use-after-free-in-agentx_events_update.patch
 0131-SONiC-ONLY-zebra-Copy-the-VxLAN-encap-data-to-a-nexthop-resolved-through-EVPN.patch
 0132-zebra-delete-an-ES-port-s-VLAN-br-port-entry-when-th.patch
+# EVPN L3 multihoming without an L2VNI, FRR PR #23304
+0133-zebra-unify-EVPN-neigh-MAC-linkage-through-ref-deref.patch
+0134-zebra-don-t-map-a-VNI-less-VLAN-on-a-VLAN-aware-brid.patch
+0135-bgpd-zebra-lib-tools-EVPN-L3-multihoming-without-an-.patch
+0136-tests-add-EVPN-L3MH-no-L2VNI-topotest.patch
