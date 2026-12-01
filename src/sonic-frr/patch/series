@@ -63,3 +63,7 @@
 0137-bgpd-zebra-lib-EVPN-bridge-port-protection.patch
 0138-tests-add-EVPN-bridge-port-protection-topotest.patch
 0139-tests-move-configuration-load-logic.patch
+# Requires the EVPN L3MH and bridge-port protection patches (sonic-buildimage PRs #30220 and #30585)
+# EVPN L3MH port-down handoff and recovery, FRR PR #24584
+0140-bgpd-zebra-EVPN-L3MH-port-handoff.patch
+0141-tests-cover-EVPN-L3MH-port-handoff.patch
