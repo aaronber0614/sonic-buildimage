@@ -7020,7 +7020,7 @@ index 0000000000000000000000000000000000000000..e0d5cfb62b38920a7ed1de20c2374183
 +
 +#endif /* _ZEBRA_EVPN_BPP_H */
 diff --git a/zebra/zebra_evpn_mh.c b/zebra/zebra_evpn_mh.c
-index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327e7fa2439 100644
+index 501e33d072..cdc45f5727 100644
 --- a/zebra/zebra_evpn_mh.c
 +++ b/zebra/zebra_evpn_mh.c
 @@ -28,6 +28,7 @@
@@ -7057,16 +7057,16 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  }
  
  /* Lookup API for  VxLAN_IF's Bridge, VLAN in EVPN cache */
-@@ -1106,7 +1112,7 @@ void zebra_evpn_vl_mbr_deref(uint16_t vid, struct zebra_if *zif)
- 	list_delete_node(acc_bd->mbr_zifs, node);
+@@ -1107,7 +1113,7 @@ void zebra_evpn_vl_mbr_deref(uint16_t vid, struct zebra_if *zif)
  
- 	if (acc_bd->zevpn && zif->es_info.es) {
+ 	if (zif->es_info.es) {
+ 		/* the VLAN's br-port entry is also written when it has no VNI */
 -		dplane_br_port_delete(zif->ifp, vid);
 +		dplane_br_port_delete(zif->ifp, vid, 0);
- 		zebra_evpn_local_es_evi_del(zif->es_info.es, acc_bd->zevpn);
+ 		if (acc_bd->zevpn)
+ 			zebra_evpn_local_es_evi_del(zif->es_info.es, acc_bd->zevpn);
  	}
- 
-@@ -1355,6 +1361,8 @@ void zebra_evpn_if_cleanup(struct zebra_if *zif)
+@@ -1357,6 +1363,8 @@ void zebra_evpn_if_cleanup(struct zebra_if *zif)
  	if (es)
  		zebra_evpn_local_es_del(&es);
  
@@ -7075,7 +7075,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  	if (zmh_info && zmh_info->evpn_vlan_table)
  		hash_iterate(zmh_info->evpn_vlan_table, zebra_evpn_acc_vl_ref_cleanup_cb, zif);
  }
-@@ -1364,23 +1372,52 @@ void zebra_evpn_if_cleanup(struct zebra_if *zif)
+@@ -1366,23 +1374,52 @@ void zebra_evpn_if_cleanup(struct zebra_if *zif)
   *   A L2 NH entry is programmed in the kernel for every ES-VTEP entry. This
   * NH is then added to the L2-ECMP-NHG associated with the ES.
   */
@@ -7135,7 +7135,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  	}
  
  	return nh_id;
-@@ -1388,9 +1425,7 @@ static uint32_t zebra_evpn_nhid_alloc(struct zebra_evpn_es *es)
+@@ -1390,9 +1427,7 @@ static uint32_t zebra_evpn_nhid_alloc(struct zebra_evpn_es *es)
  
  static void zebra_evpn_nhid_free(uint32_t nh_id, struct zebra_evpn_es *es)
  {
@@ -7146,7 +7146,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  		return;
  
  	if (es) {
-@@ -1398,7 +1433,7 @@ static void zebra_evpn_nhid_free(uint32_t nh_id, struct zebra_evpn_es *es)
+@@ -1400,7 +1435,7 @@ static void zebra_evpn_nhid_free(uint32_t nh_id, struct zebra_evpn_es *es)
  		es->nhg_id = 0;
  	}
  
@@ -7155,7 +7155,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  }
  
  /* Reserve bitmap index for a stale FDB NH/NHG read from kernel at startup,
-@@ -1915,6 +1950,7 @@ static void zebra_evpn_es_vtep_local_clear(struct zebra_evpn_es_vtep *es_vtep)
+@@ -1917,6 +1952,7 @@ static void zebra_evpn_es_vtep_local_clear(struct zebra_evpn_es_vtep *es_vtep)
  static bool zebra_evpn_es_br_port_dplane_clear(struct zebra_evpn_es *es)
  {
  	struct zebra_if *zif = es->zif;
@@ -7163,7 +7163,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  	uint16_t vid;
  
  	if (!(es->flags & ZEBRA_EVPNES_BR_PORT))
-@@ -1923,14 +1959,19 @@ static bool zebra_evpn_es_br_port_dplane_clear(struct zebra_evpn_es *es)
+@@ -1925,14 +1961,19 @@ static bool zebra_evpn_es_br_port_dplane_clear(struct zebra_evpn_es *es)
  	if (IS_ZEBRA_DEBUG_EVPN_MH_ES)
  		zlog_debug("es %s br-port dplane clear", es->esi_str);
  
@@ -7185,7 +7185,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  
  	return true;
  }
-@@ -1953,6 +1994,7 @@ static bool zebra_evpn_es_br_port_dplane_update(struct zebra_evpn_es *es,
+@@ -1955,6 +1996,7 @@ static bool zebra_evpn_es_br_port_dplane_update(struct zebra_evpn_es *es,
  	struct listnode *node = NULL;
  	struct zebra_evpn_es_vtep *es_vtep;
  	uint32_t sph_filter_cnt = 0;
@@ -7193,7 +7193,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  
  	if (!(es->flags & ZEBRA_EVPNES_LOCAL))
  		return zebra_evpn_es_br_port_dplane_clear(es);
-@@ -1963,6 +2005,33 @@ static bool zebra_evpn_es_br_port_dplane_update(struct zebra_evpn_es *es,
+@@ -1965,6 +2007,33 @@ static bool zebra_evpn_es_br_port_dplane_update(struct zebra_evpn_es *es,
  	if (!(es->flags & ZEBRA_EVPNES_BR_PORT))
  		return false;
  
@@ -7227,7 +7227,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  	if (IS_ZEBRA_DEBUG_EVPN_MH_ES)
  		zlog_debug("es %s br-port dplane update by %s", es->esi_str,
  			   caller);
-@@ -1992,7 +2061,7 @@ static bool zebra_evpn_es_br_port_dplane_update(struct zebra_evpn_es *es,
+@@ -1994,7 +2063,7 @@ static bool zebra_evpn_es_br_port_dplane_update(struct zebra_evpn_es *es,
  	}
  
  	dplane_br_port_update(es->zif->ifp, !!(es->flags & ZEBRA_EVPNES_NON_DF),
@@ -7236,7 +7236,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  
  	return true;
  }
-@@ -2022,6 +2091,12 @@ static bool zebra_evpn_es_br_port_dplane_update_all_vids(
+@@ -2024,6 +2093,12 @@ static bool zebra_evpn_es_br_port_dplane_update_all_vids(
  	return dplane_updated;
  }
  
@@ -7249,7 +7249,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  /* returns TRUE if dplane entry was updated */
  static bool zebra_evpn_es_df_change(struct zebra_evpn_es *es, bool new_non_df,
  				    const char *caller, const char *reason)
-@@ -2258,6 +2333,10 @@ static void zebra_evpn_es_free(struct zebra_evpn_es **esp)
+@@ -2260,6 +2335,10 @@ static void zebra_evpn_es_free(struct zebra_evpn_es **esp)
  		kernel_del_mac_nhg(es->nhg_id);
  	}
  	zebra_evpn_nhid_free(es->nhg_id, es);
@@ -7260,7 +7260,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  
  	/* cleanup resources maintained against the ES */
  	list_delete(&es->es_evi_list);
-@@ -2357,10 +2436,14 @@ static void zebra_evpn_es_re_eval_send_to_client(struct zebra_evpn_es *es,
+@@ -2359,10 +2438,14 @@ static void zebra_evpn_es_re_eval_send_to_client(struct zebra_evpn_es *es,
  	if (old_ready == new_ready)
  		return;
  
@@ -7277,7 +7277,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  
  	/* re-eval associated EVIs */
  	if (es_evi_re_reval) {
-@@ -2401,6 +2484,7 @@ void zebra_evpn_es_send_all_to_client(bool add)
+@@ -2403,6 +2486,7 @@ void zebra_evpn_es_send_all_to_client(bool add)
  						es, es_evi->zevpn,
  						false /* add */);
  			}
@@ -7285,7 +7285,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  			if (!add)
  				zebra_evpn_es_send_del_to_client(es);
  		}
-@@ -2683,6 +2767,8 @@ static void zebra_evpn_es_local_info_set(struct zebra_evpn_es *es,
+@@ -2685,6 +2769,8 @@ static void zebra_evpn_es_local_info_set(struct zebra_evpn_es *es,
  	 * a local ES to stamp as their ESI.
  	 */
  	zebra_evpn_l3vni_readvertise_acc_port(zif->ifp);
@@ -7294,7 +7294,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  }
  
  static void zebra_evpn_es_local_info_clear(struct zebra_evpn_es **esp)
-@@ -2732,8 +2818,10 @@ static void zebra_evpn_es_local_info_clear(struct zebra_evpn_es **esp)
+@@ -2734,8 +2820,10 @@ static void zebra_evpn_es_local_info_clear(struct zebra_evpn_es **esp)
  	/* Refresh any pure-L3 RT-2s for hosts behind this port; with the local
  	 * ES gone they must be withdrawn.
  	 */
@@ -7306,7 +7306,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  
  	/* remove from the ES list */
  	list_delete_node(zmh_info->local_es_list, &es->local_es_listnode);
-@@ -2765,9 +2853,12 @@ static void zebra_evpn_local_es_del(struct zebra_evpn_es **esp)
+@@ -2767,9 +2855,12 @@ static void zebra_evpn_local_es_del(struct zebra_evpn_es **esp)
  		zebra_evpn_local_es_evi_do_del(es_evi);
  
  	/* send a del if the ES had been sent to BGP earlier */
@@ -7320,7 +7320,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  	zebra_evpn_es_local_info_clear(esp);
  }
  
-@@ -2962,6 +3053,33 @@ stream_failure:
+@@ -2964,6 +3055,33 @@ stream_failure:
  	return;
  }
  
@@ -7354,7 +7354,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  void zebra_evpn_es_mac_deref_entry(struct zebra_mac *mac)
  {
  	struct zebra_evpn_es *es = mac->es;
-@@ -3219,6 +3337,16 @@ void zebra_evpn_es_bypass_cfg_update(struct zebra_if *zif, bool bypass)
+@@ -3221,6 +3339,16 @@ void zebra_evpn_es_bypass_cfg_update(struct zebra_if *zif, bool bypass)
  		zebra_evpn_es_bypass_update(zif->es_info.es, zif->ifp, bypass);
  }
  
@@ -7371,7 +7371,7 @@ index 599fd51f6603831930021b081b2f40cf1b59e997..5115cc022e4b1d29b8633e9d7f1e7327
  
  /* Only certain types of access ports can be setup as an Ethernet Segment */
  bool zebra_evpn_is_if_es_capable(struct zebra_if *zif)
-@@ -4981,12 +5109,16 @@ void zebra_evpn_mh_init(void)
+@@ -4983,12 +5111,16 @@ void zebra_evpn_mh_init(void)
  
  	zmh_info->startup_delay_time = ZEBRA_EVPN_MH_STARTUP_DELAY_DEF;
  	zebra_evpn_mh_startup_delay_timer_start("init");

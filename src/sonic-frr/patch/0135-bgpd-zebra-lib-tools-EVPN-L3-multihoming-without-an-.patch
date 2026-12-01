@@ -1978,7 +1978,7 @@ index 85abdd59cc..cf3d68fbcd 100644
  					     bool sticky, vni_t vni);
  
 diff --git a/zebra/zebra_evpn_mh.c b/zebra/zebra_evpn_mh.c
-index 4d428823cc..599fd51f66 100644
+index e77912597e..501e33d072 100644
 --- a/zebra/zebra_evpn_mh.c
 +++ b/zebra/zebra_evpn_mh.c
 @@ -37,12 +37,14 @@
@@ -2190,9 +2190,9 @@ index 4d428823cc..599fd51f66 100644
 +
  	list_delete_node(acc_bd->mbr_zifs, node);
  
- 	if (acc_bd->zevpn && zif->es_info.es) {
-@@ -1022,6 +1110,9 @@ void zebra_evpn_vl_mbr_deref(uint16_t vid, struct zebra_if *zif)
- 		zebra_evpn_local_es_evi_del(zif->es_info.es, acc_bd->zevpn);
+ 	if (zif->es_info.es) {
+@@ -1024,6 +1112,9 @@ void zebra_evpn_vl_mbr_deref(uint16_t vid, struct zebra_if *zif)
+ 			zebra_evpn_local_es_evi_del(zif->es_info.es, acc_bd->zevpn);
  	}
  
 +	/* Neighbors resolved via a static sync-MAC FDB entry on this port. */
@@ -2201,7 +2201,7 @@ index 4d428823cc..599fd51f66 100644
  	/* if there are no other references the access_bd can be freed */
  	zebra_evpn_acc_bd_free_on_deref(acc_bd);
  }
-@@ -1230,16 +1321,16 @@ static void zebra_evpn_acc_vl_ref_cleanup_cb(struct hash_bucket *bucket, void *a
+@@ -1232,16 +1323,16 @@ static void zebra_evpn_acc_vl_ref_cleanup_cb(struct hash_bucket *bucket, void *a
  	const struct zebra_if *zif = arg;
  
  	/*
@@ -2223,7 +2223,7 @@ index 4d428823cc..599fd51f66 100644
  }
  
  /* handle deletion of an access port by removing it from all associated
-@@ -2587,6 +2678,11 @@ static void zebra_evpn_es_local_info_set(struct zebra_evpn_es *es,
+@@ -2589,6 +2680,11 @@ static void zebra_evpn_es_local_info_set(struct zebra_evpn_es *es,
  	/* Set the VTEPs as local ES peers (link existing es_vteps to mh_vtep_list) */
  	for (ALL_LIST_ELEMENTS_RO(es->es_vtep_list, node, zvtep))
  		zebra_evpn_es_vtep_local_set(zvtep);
@@ -2235,7 +2235,7 @@ index 4d428823cc..599fd51f66 100644
  }
  
  static void zebra_evpn_es_local_info_clear(struct zebra_evpn_es **esp)
-@@ -2633,6 +2729,12 @@ static void zebra_evpn_es_local_info_clear(struct zebra_evpn_es **esp)
+@@ -2635,6 +2731,12 @@ static void zebra_evpn_es_local_info_clear(struct zebra_evpn_es **esp)
  	es->flags &= ~(ZEBRA_EVPNES_OPER_UP | ZEBRA_EVPNES_BR_PORT
  		       | ZEBRA_EVPNES_BYPASS);
  
@@ -2248,7 +2248,7 @@ index 4d428823cc..599fd51f66 100644
  	/* remove from the ES list */
  	list_delete_node(zmh_info->local_es_list, &es->local_es_listnode);
  
-@@ -3093,6 +3195,11 @@ void zebra_evpn_es_bypass_update(struct zebra_evpn_es *es,
+@@ -3095,6 +3197,11 @@ void zebra_evpn_es_bypass_update(struct zebra_evpn_es *es,
  	if (!dplane_updated && (es->flags & ZEBRA_EVPNES_LOCAL)
  	    && (listcount(es->es_vtep_list) > ES_VTEP_MAX_CNT))
  		zebra_evpn_es_br_port_dplane_update_all_vids(es, __func__);
@@ -2260,7 +2260,7 @@ index 4d428823cc..599fd51f66 100644
  }
  
  void zebra_evpn_es_bypass_cfg_update(struct zebra_if *zif, bool bypass)
-@@ -3710,7 +3817,8 @@ void zebra_evpn_es_set_base_evpn(struct zebra_evpn *zevpn)
+@@ -3712,7 +3819,8 @@ void zebra_evpn_es_set_base_evpn(struct zebra_evpn *zevpn)
  		/* check if the local vtep-ip has changed */
  	} else {
  		/* check if the EVPN can be used as base EVPN */
@@ -2270,7 +2270,7 @@ index 4d428823cc..599fd51f66 100644
  			return;
  
  		if (IS_ZEBRA_DEBUG_EVPN_MH_ES)
-@@ -3744,6 +3852,8 @@ void zebra_evpn_es_set_base_evpn(struct zebra_evpn *zevpn)
+@@ -3746,6 +3854,8 @@ void zebra_evpn_es_set_base_evpn(struct zebra_evpn *zevpn)
  	}
  }
  
@@ -2279,7 +2279,7 @@ index 4d428823cc..599fd51f66 100644
  /* called when a vni is removed or becomes oper down or is removed from a
   * bridge
   */
-@@ -3757,7 +3867,7 @@ void zebra_evpn_es_clear_base_evpn(struct zebra_evpn *zevpn)
+@@ -3759,7 +3869,7 @@ void zebra_evpn_es_clear_base_evpn(struct zebra_evpn *zevpn)
  
  	zmh_info->es_base_evpn = NULL;
  	/* lost current base EVPN; try to find a new one */
@@ -2288,7 +2288,7 @@ index 4d428823cc..599fd51f66 100644
  
  	/* couldn't locate an eligible base evpn */
  	if (!zmh_info->es_base_evpn && !ipaddr_is_zero(&zmh_info->es_originator_ip)) {
-@@ -3779,6 +3889,17 @@ static int zebra_evpn_es_get_one_base_evpn_cb(struct hash_bucket *b, void *data)
+@@ -3781,6 +3891,17 @@ static int zebra_evpn_es_get_one_base_evpn_cb(struct hash_bucket *b, void *data)
  {
  	struct zebra_evpn *zevpn = b->data;
  
@@ -2306,7 +2306,7 @@ index 4d428823cc..599fd51f66 100644
  	zebra_evpn_es_set_base_evpn(zevpn);
  
  	if (zmh_info->es_base_evpn)
-@@ -3787,15 +3908,649 @@ static int zebra_evpn_es_get_one_base_evpn_cb(struct hash_bucket *b, void *data)
+@@ -3789,15 +3910,649 @@ static int zebra_evpn_es_get_one_base_evpn_cb(struct hash_bucket *b, void *data)
  	return HASHWALK_CONTINUE;
  }
  
