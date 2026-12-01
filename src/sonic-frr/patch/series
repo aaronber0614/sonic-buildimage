@@ -58,3 +58,8 @@
 0134-zebra-don-t-map-a-VNI-less-VLAN-on-a-VLAN-aware-brid.patch
 0135-bgpd-zebra-lib-tools-EVPN-L3-multihoming-without-an-.patch
 0136-tests-add-EVPN-L3MH-no-L2VNI-topotest.patch
+# Requires the EVPN L3MH patch series (0132-0135), FRR PR #23304
+# EVPN bridge-port protection, FRR PR #24071
+0137-bgpd-zebra-lib-EVPN-bridge-port-protection.patch
+0138-tests-add-EVPN-bridge-port-protection-topotest.patch
+0139-tests-move-configuration-load-logic.patch
