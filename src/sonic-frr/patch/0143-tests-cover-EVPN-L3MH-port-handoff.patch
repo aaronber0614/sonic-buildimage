@@ -15,58 +15,72 @@ Assert that port events start a probe without a neighbor deletion.
 Gate probe execution and completion to cover empty slots, replacement
 bindings, and VLAN moves.
 
+[Local integration: rebased over the merged L3MH topotest updates
+(set_vrf_auto_rt fixture, leaf1 zebra options, router flag).]
+
 Signed-off-by: Patrice Brissette <pbrisset@cisco.com>
 ---
- tests/topotests/bgp_evpn_l3mh/evpn_rawpeer.py      |    6 +-
- tests/topotests/bgp_evpn_l3mh/l3mh_topology.py     |  148 ++-
- tests/topotests/bgp_evpn_l3mh/leaf4/frr.conf       |   52 +
- tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh.py    |   84 +-
- .../bgp_evpn_l3mh/test_evpn_l3mh_neighbors.py      |  696 +++++++++--
- .../topotests/bgp_evpn_l3mh/test_evpn_l3mh_vni.py  |  225 +++-
- .../topotests/bgp_evpn_l3mh/test_evpn_l3mh_wire.py |    4 +
- tests/topotests/bgp_evpn_l3mh_bp_down/__init__.py  |    1 +
- tests/topotests/bgp_evpn_l3mh_bp_down/support.py   |  195 +++
- .../bgp_evpn_l3mh_bp_down/test_evpn_l3mh_aging.py  |  486 ++++++++
- .../test_evpn_l3mh_port_events.py                  |  206 ++++
- .../bgp_evpn_l3mh_bp_down/test_evpn_l3mh_races.py  | 1264 ++++++++++++++++++++
- .../test_evpn_l3mh_three_peers.py                  |  958 +++++++++++++++
- .../bgp_evpn_mh_bpp/test_bgp_evpn_mh_bpp.py        |  899 ++++++++------
- tests/topotests/lib/evpn.py                        |    6 +-
- tests/topotests/lib/evpn_packets.py                |  146 +++
- tests/topotests/lib/l3mh_netlink.py                |  177 +++
- tests/topotests/lib/linux.py                       |  105 ++
- tests/topotests/lib/topogen.py                     |   19 +-
- tests/topotests/lib/topotest.py                    |  183 +++
- tests/zebra/l3mh_test.c                            |  339 ++++++
- tests/zebra/subdir.am                              |   10 +
- 22 files changed, 5695 insertions(+), 514 deletions(-)
+ tests/topotests/bgp_evpn_l3mh/evpn_rawpeer.py |    6 +-
+ .../topotests/bgp_evpn_l3mh/l3mh_topology.py  |  151 +-
+ tests/topotests/bgp_evpn_l3mh/leaf4/frr.conf  |   52 +
+ .../topotests/bgp_evpn_l3mh/test_evpn_l3mh.py |   84 +-
+ .../bgp_evpn_l3mh/test_evpn_l3mh_neighbors.py |  696 ++++++++-
+ .../bgp_evpn_l3mh/test_evpn_l3mh_vni.py       |  225 ++-
+ .../bgp_evpn_l3mh/test_evpn_l3mh_wire.py      |    4 +
+ .../bgp_evpn_l3mh_bp_down/__init__.py         |    1 +
+ .../bgp_evpn_l3mh_bp_down/support.py          |  195 +++
+ .../test_evpn_l3mh_aging.py                   |  486 +++++++
+ .../test_evpn_l3mh_port_events.py             |  206 +++
+ .../test_evpn_l3mh_races.py                   | 1264 +++++++++++++++++
+ .../test_evpn_l3mh_three_peers.py             |  958 +++++++++++++
+ .../bgp_evpn_mh_bpp/test_bgp_evpn_mh_bpp.py   |  895 +++++++-----
+ tests/topotests/lib/evpn.py                   |    6 +-
+ tests/topotests/lib/evpn_packets.py           |  146 ++
+ tests/topotests/lib/l3mh_netlink.py           |  177 +++
+ tests/topotests/lib/linux.py                  |  105 ++
+ tests/topotests/lib/topogen.py                |   19 +-
+ tests/topotests/lib/topotest.py               |  183 +++
+ tests/zebra/l3mh_test.c                       |  339 +++++
+ tests/zebra/subdir.am                         |   10 +
+ 22 files changed, 5692 insertions(+), 516 deletions(-)
+ create mode 100644 tests/topotests/bgp_evpn_l3mh/leaf4/frr.conf
+ create mode 100644 tests/topotests/bgp_evpn_l3mh_bp_down/__init__.py
+ create mode 100644 tests/topotests/bgp_evpn_l3mh_bp_down/support.py
+ create mode 100644 tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_aging.py
+ create mode 100644 tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_port_events.py
+ create mode 100644 tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_races.py
+ create mode 100644 tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_three_peers.py
+ create mode 100644 tests/topotests/lib/evpn_packets.py
+ create mode 100644 tests/topotests/lib/l3mh_netlink.py
+ create mode 100644 tests/topotests/lib/linux.py
+ create mode 100644 tests/zebra/l3mh_test.c
 
 diff --git a/tests/topotests/bgp_evpn_l3mh/evpn_rawpeer.py b/tests/topotests/bgp_evpn_l3mh/evpn_rawpeer.py
-index 60997faea90941f964fcf54e051f7215cca97b78..761cfa5bdb142bedef5138a17719c7fa011ff129 100644
+index a40629c46a..3b23ee3e66 100644
 --- a/tests/topotests/bgp_evpn_l3mh/evpn_rawpeer.py
 +++ b/tests/topotests/bgp_evpn_l3mh/evpn_rawpeer.py
-@@ -95,8 +95,8 @@ class Speaker:
+@@ -97,8 +97,8 @@ class Speaker:
              value += struct.pack("!I", label)[1:]
          return struct.pack("!BB", 2, len(value)) + value
  
--    def announce(self, labels, with_rt=True, **key):
+-    def announce(self, labels, with_rt=True, router=False, **key):
 -        nh = socket.inet_aton(self.local_ip)
-+    def announce(self, labels, with_rt=True, origin=None, **key):
++    def announce(self, labels, with_rt=True, router=False, origin=None, **key):
 +        nh = socket.inet_aton(origin or self.local_ip)
          mp_reach = struct.pack("!HBB", AFI_L2VPN, SAFI_EVPN, len(nh)) + nh + b"\x00"
          mp_reach += self.rt2(labels, **key)
          # RT type 0 (2-octet AS), sub-type 2; the VRF import matches on the
-@@ -161,6 +161,8 @@ def parse_key(words):
+@@ -166,6 +166,8 @@ def parse_key(words):
              key[name] = bytes.fromhex(value.replace(":", ""))
          elif name == "ip":
-             key[name] = socket.inet_aton(value)
+             key[name] = ipaddress.ip_address(value).packed
 +        elif name == "origin":
 +            key[name] = value
      return key
  
  
 diff --git a/tests/topotests/bgp_evpn_l3mh/l3mh_topology.py b/tests/topotests/bgp_evpn_l3mh/l3mh_topology.py
-index cb0eab098dfa90b5b2e3678f24ac0215c2b7b02b..efd91ae67ac73465146dfc20622d77d95d0fd344 100644
+index 4d0944ca18..2fa346dbd0 100644
 --- a/tests/topotests/bgp_evpn_l3mh/l3mh_topology.py
 +++ b/tests/topotests/bgp_evpn_l3mh/l3mh_topology.py
 @@ -70,7 +70,7 @@ CWD = os.path.dirname(os.path.realpath(__file__))
@@ -175,12 +189,14 @@ index cb0eab098dfa90b5b2e3678f24ac0215c2b7b02b..efd91ae67ac73465146dfc20622d77d9
          HOST_IP["host1"],
          ip6=HOST_IP6["host1"],
      )
-@@ -402,11 +406,11 @@ def config_hosts(tgen):
+@@ -402,11 +406,13 @@ def config_hosts(tgen):
  #####################################################
  
  
--def start_l3mh_topology():
-+def start_l3mh_topology(extra_es_peer=False, name="bgp_evpn_l3mh", daemons=None):
+-def start_l3mh_topology(leaf1_zebra_options=None):
++def start_l3mh_topology(
++    leaf1_zebra_options=None, extra_es_peer=False, name="bgp_evpn_l3mh", daemons=None
++):
      if not sys.platform.startswith("linux"):
          pytest.skip("EVPN multihoming requires Linux bridge interfaces")
  
@@ -189,7 +205,7 @@ index cb0eab098dfa90b5b2e3678f24ac0215c2b7b02b..efd91ae67ac73465146dfc20622d77d9
      tgen.start_topology()
      error = evpn_kernel_link_error(tgen.gears["leaf1"])
      if error:
-@@ -423,12 +427,36 @@ def start_l3mh_topology():
+@@ -423,15 +429,36 @@ def start_l3mh_topology(leaf1_zebra_options=None):
      # Load a single unified frr.conf per FRR-running router (no split
      # zebra.conf/evpn.conf). Hosts run no FRR daemons.
      frr_routers = ["spine1", "spine2", "leaf1", "leaf2", "leaf3"]
@@ -197,11 +213,13 @@ index cb0eab098dfa90b5b2e3678f24ac0215c2b7b02b..efd91ae67ac73465146dfc20622d77d9
 +        frr_routers.append("leaf4")
      for rname in frr_routers:
          router = tgen.gears[rname]
--        router.load_frr_config(os.path.join(CWD, "%s/frr.conf" % rname))
-+        router.load_frr_config(
-+            os.path.join(CWD, "%s/frr.conf" % rname),
-+            daemons=daemons.get(rname) if daemons else None,
-+        )
+-        daemons = None
++        rdaemons = daemons.get(rname) if daemons else None
+         if rname == "leaf1" and leaf1_zebra_options:
+-            daemons = [("zebra", leaf1_zebra_options), "bgpd"]
+-        router.load_frr_config(os.path.join(CWD, "%s/frr.conf" % rname), daemons)
++            rdaemons = [("zebra", leaf1_zebra_options), "bgpd"]
++        router.load_frr_config(os.path.join(CWD, "%s/frr.conf" % rname), daemons=rdaemons)
  
      tgen.start_router()
  
@@ -227,7 +245,7 @@ index cb0eab098dfa90b5b2e3678f24ac0215c2b7b02b..efd91ae67ac73465146dfc20622d77d9
      # Host IPs are applied last so the framework's veth bring-up does not wipe
      # a single-homed host's address.
      config_hosts(tgen)
-@@ -549,10 +577,14 @@ def _ping(host, dst, count=2):
+@@ -552,10 +579,14 @@ def _ping(host, dst, count=2):
      return host.run("ping -c %d -W 1 %s" % (count, dst))
  
  
@@ -246,7 +264,7 @@ index cb0eab098dfa90b5b2e3678f24ac0215c2b7b02b..efd91ae67ac73465146dfc20622d77d9
      evpn_forwarding_barrier(leaves, VRF, EVENT_CHECKS, EVENT_WAIT)
  
  
-@@ -911,8 +943,6 @@ def l3mh_transition_binding(request):
+@@ -914,8 +945,6 @@ def l3mh_transition_binding(request):
                              neighbor,
                          )
                      for vid in vids:
@@ -255,7 +273,7 @@ index cb0eab098dfa90b5b2e3678f24ac0215c2b7b02b..efd91ae67ac73465146dfc20622d77d9
                          if _mac_static_pinned(leaf, mac, vid):
                              return f"{leaf.name} retained the FDB pin on VLAN {vid}"
                          for asn in (65011, 65012):
-@@ -920,6 +950,15 @@ def l3mh_transition_binding(request):
+@@ -923,6 +952,15 @@ def l3mh_transition_binding(request):
                                  leaf, asn, ip=ip, eth_tag=vid, mac=mac
                              ):
                                  return f"{leaf.name} retained AS {asn}'s RT-2 on VLAN {vid}"
@@ -271,7 +289,7 @@ index cb0eab098dfa90b5b2e3678f24ac0215c2b7b02b..efd91ae67ac73465146dfc20622d77d9
                  return None
  
              _expect_transition(_clean, "clean test binding")
-@@ -1158,3 +1197,46 @@ def _leaf3_es2_del(leaf3):
+@@ -1161,3 +1199,46 @@ def _leaf3_es2_del(leaf3):
      _es2_bond_del(leaf3)
      leaf3.run("ip link del vlan%d" % HOST_VID)
      leaf3.run("bridge vlan del vid %d dev br_default self" % HOST_VID)
@@ -320,7 +338,7 @@ index cb0eab098dfa90b5b2e3678f24ac0215c2b7b02b..efd91ae67ac73465146dfc20622d77d9
 +            leaf.vtysh_cmd(f"clear bgp l2vpn evpn {peer} soft out", raises=True)
 diff --git a/tests/topotests/bgp_evpn_l3mh/leaf4/frr.conf b/tests/topotests/bgp_evpn_l3mh/leaf4/frr.conf
 new file mode 100644
-index 0000000000000000000000000000000000000000..b22ecc807fab85ce53570223b1ba25d7abbe0e66
+index 0000000000..b22ecc807f
 --- /dev/null
 +++ b/tests/topotests/bgp_evpn_l3mh/leaf4/frr.conf
 @@ -0,0 +1,52 @@
@@ -377,7 +395,7 @@ index 0000000000000000000000000000000000000000..b22ecc807fab85ce53570223b1ba25d7
 + exit-address-family
 +!
 diff --git a/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh.py b/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh.py
-index 3c05514bb0847a405e6285c377d3e994d8e90de1..e9af538ae715507781876ade387abe1802e84b18 100644
+index 3c05514bb0..e9af538ae7 100644
 --- a/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh.py
 +++ b/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh.py
 @@ -10,8 +10,19 @@ from lib import topotest
@@ -492,7 +510,7 @@ index 3c05514bb0847a405e6285c377d3e994d8e90de1..e9af538ae715507781876ade387abe18
 +    assert command not in running
 +    assert _wait_time() == 60
 diff --git a/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_neighbors.py b/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_neighbors.py
-index 96b56722c0e967ade223d7c3b554dd0c02c83e7c..b076ec5ffe7c1b13afaff51ffa71173905fc766c 100644
+index 96b56722c0..b076ec5ffe 100644
 --- a/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_neighbors.py
 +++ b/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_neighbors.py
 @@ -4,26 +4,14 @@
@@ -1259,15 +1277,16 @@ index 96b56722c0e967ade223d7c3b554dd0c02c83e7c..b076ec5ffe7c1b13afaff51ffa711739
 +            linux.bridge_fdb(leaf, "del", "hostbond1", mac, HOST_VID, check=False)
 +        linux.sysctl_set(receiver, timer, original)
 diff --git a/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_vni.py b/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_vni.py
-index 53a572919042681f87ed27a1c59101ba5222ca7d..3fd9f3118fe256783eef46a3898affc56d7fddbb 100644
+index cb9a14bbcf..b1cf2eb6d7 100644
 --- a/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_vni.py
 +++ b/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_vni.py
-@@ -3,36 +3,48 @@
+@@ -3,37 +3,49 @@
  
  """L3MH VNI role changes and L2VNI-to-L3MH handoff."""
  
 +import contextlib
  import json
+ from pathlib import Path
  
  from functools import partial
 +from lib import linux, topotest
@@ -1318,7 +1337,7 @@ index 53a572919042681f87ed27a1c59101ba5222ca7d..3fd9f3118fe256783eef46a3898affc5
  )
  
  import pytest
-@@ -423,6 +435,7 @@ def test_pure_l3_rolling_l2vni_holds_peer_sync(
+@@ -483,6 +495,7 @@ def test_pure_l3_rolling_l2vni_holds_peer_sync(
              return "peer has not received the pure-L3 RT-2"
          if (
              _transition_neigh(peer, L3VNI, ip).get("state") == "active"
@@ -1326,15 +1345,15 @@ index 53a572919042681f87ed27a1c59101ba5222ca7d..3fd9f3118fe256783eef46a3898affc5
              or _neigh_synced(peer, ip)
              or _mac_static_pinned(peer, mac, HOST_VID)
          ):
-@@ -449,6 +462,7 @@ def test_pure_l3_rolling_l2vni_holds_peer_sync(
+@@ -509,6 +522,7 @@ def test_pure_l3_rolling_l2vni_holds_peer_sync(
      peer.cmd_raises("ip link del vni%d" % L2VNI_100)
      _expect_transition(partial(_transition_vni, (peer,), False), "remove peer L2VNI")
      _expect_transition(pure_l3, "install the held RT-2")
 +    assert _transition_neigh(peer, L3VNI, ip)["l3mhState"] == "peer-sync-protected"
  
  
- def test_l2vni_low_vni_rt2_not_pure_l3(l3mh_transition_binding):
-@@ -523,3 +537,200 @@ def test_pure_l3_rt2_not_replayed_into_l2vni_with_same_rt(l3mh_transition_bindin
+ @pytest.mark.parametrize(
+@@ -684,3 +698,200 @@ def test_pure_l3_rt2_not_replayed_into_l2vni_with_same_rt(l3mh_transition_bindin
      finally:
          config_del_l2vni(peer, vni)
          _evpn_vni_config(peer, "no vni %d" % vni)
@@ -1536,10 +1555,10 @@ index 53a572919042681f87ed27a1c59101ba5222ca7d..3fd9f3118fe256783eef46a3898affc5
 +        _ping(host1, ANYCAST_GW)
 +        _fallback_host1_to_peer_sync(leaf2)
 diff --git a/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_wire.py b/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_wire.py
-index 467f7c5e107f392252826d82a228b5196e8093ff..ef706963ace455b1e0c750e49243a53913e9a7c7 100644
+index 64712f85a8..9581834363 100644
 --- a/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_wire.py
 +++ b/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_wire.py
-@@ -505,6 +505,10 @@ def test_pure_l3_non_peer_leaf_type5_route_no_sync_neigh():
+@@ -528,6 +528,10 @@ def test_pure_l3_non_peer_leaf_type5_route_no_sync_neigh():
          partial(_sync_neigh_present, dut),
          "leaf3 (non-peer) installed a synced neighbor for host1",
      )
@@ -1552,14 +1571,14 @@ index 467f7c5e107f392252826d82a228b5196e8093ff..ef706963ace455b1e0c750e49243a539
  def test_pure_l3_rt2_not_imported_into_vrf_on_l3vni_flap(l3mh_transition_binding):
 diff --git a/tests/topotests/bgp_evpn_l3mh_bp_down/__init__.py b/tests/topotests/bgp_evpn_l3mh_bp_down/__init__.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..123f92c12dc588f0ed49413bd767599a093184b9
+index 0000000000..123f92c12d
 --- /dev/null
 +++ b/tests/topotests/bgp_evpn_l3mh_bp_down/__init__.py
 @@ -0,0 +1 @@
 +# SPDX-License-Identifier: ISC
 diff --git a/tests/topotests/bgp_evpn_l3mh_bp_down/support.py b/tests/topotests/bgp_evpn_l3mh_bp_down/support.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..4d2a0a75647f4f659ab16ba9428101da297e1330
+index 0000000000..4d2a0a7564
 --- /dev/null
 +++ b/tests/topotests/bgp_evpn_l3mh_bp_down/support.py
 @@ -0,0 +1,195 @@
@@ -1760,7 +1779,7 @@ index 0000000000000000000000000000000000000000..4d2a0a75647f4f659ab16ba9428101da
 +    }
 diff --git a/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_aging.py b/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_aging.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..fbf85375a44d6da4b0c34f1378686ede22a7ebcd
+index 0000000000..fbf85375a4
 --- /dev/null
 +++ b/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_aging.py
 @@ -0,0 +1,486 @@
@@ -2252,7 +2271,7 @@ index 0000000000000000000000000000000000000000..fbf85375a44d6da4b0c34f1378686ede
 +    assert events.route(owner, companion)
 diff --git a/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_port_events.py b/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_port_events.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..76a89926a774c04c513994fc763c26af2adaf4a8
+index 0000000000..76a89926a7
 --- /dev/null
 +++ b/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_port_events.py
 @@ -0,0 +1,206 @@
@@ -2464,7 +2483,7 @@ index 0000000000000000000000000000000000000000..76a89926a774c04c513994fc763c26af
 +    assert not events.route(owner, replacement)
 diff --git a/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_races.py b/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_races.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..d34979f36426f5542c9e1d41f44fb4acf466fff1
+index 0000000000..d34979f364
 --- /dev/null
 +++ b/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_races.py
 @@ -0,0 +1,1264 @@
@@ -3734,7 +3753,7 @@ index 0000000000000000000000000000000000000000..d34979f36426f5542c9e1d41f44fb4ac
 +    assert l3mh._local_rt2_version(owner, entry[0]) == version
 diff --git a/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_three_peers.py b/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_three_peers.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..f4271149e27f46d52f038db02d6bbbaf5ffa6c07
+index 0000000000..f4271149e2
 --- /dev/null
 +++ b/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_three_peers.py
 @@ -0,0 +1,958 @@
@@ -4697,7 +4716,7 @@ index 0000000000000000000000000000000000000000..f4271149e27f46d52f038db02d6bbbaf
 +            for vlan in (vid, other_vid):
 +                linux.bridge_fdb(leaf, "del", "hostbond1", mac, vlan, check=False)
 diff --git a/tests/topotests/bgp_evpn_mh_bpp/test_bgp_evpn_mh_bpp.py b/tests/topotests/bgp_evpn_mh_bpp/test_bgp_evpn_mh_bpp.py
-index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e513807334a 100644
+index 7cdfe30a1b..078209399c 100644
 --- a/tests/topotests/bgp_evpn_mh_bpp/test_bgp_evpn_mh_bpp.py
 +++ b/tests/topotests/bgp_evpn_mh_bpp/test_bgp_evpn_mh_bpp.py
 @@ -35,7 +35,9 @@ SVIs sit in an IP-VRF with an L3VNI:
@@ -5189,7 +5208,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          )
  
  
-@@ -2137,8 +2204,8 @@ def test_bpp_ip_ead_rx_classify():
+@@ -2162,8 +2229,8 @@ def test_bpp_ip_ead_rx_classify(set_vrf_auto_rt):
      peers = (tor_lo("tor2"), tor_vtep("tor3"))
  
      _set_bpp(tor1, True)
@@ -5200,7 +5219,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      for vrf in VRFS:
          _expect_ip_ead_rx(tor1, ES1_ID, vrf, peers, "tor2/tor3 classified in %s" % vrf)
      _expect_export_clean(tor1, "both classified peers exported", members=2, vteps=peers)
-@@ -2181,7 +2248,7 @@ def test_bpp_ip_ead_rx_attr_update_withdraw():
+@@ -2206,7 +2273,7 @@ def test_bpp_ip_ead_rx_attr_update_withdraw():
      asn = 65002
  
      _set_bpp(tor1, True)
@@ -5209,7 +5228,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_ip_ead_rx(tor1, ES1_ID, "vrf-a", (lo,), "before attribute update")
      _expect_ip_ead_rx(tor1, ES1_ID, "vrf-b", (lo,), "before attribute update")
      _expect_export_clean(tor1, "attribute source exported", members=1, vteps=(lo,))
-@@ -2251,7 +2318,7 @@ def test_bpp_ip_ead_rx_mac_scope_only():
+@@ -2276,7 +2343,7 @@ def test_bpp_ip_ead_rx_mac_scope_only():
      lo2 = tor_lo("tor2")
  
      _set_bpp(tor1, True)
@@ -5218,7 +5237,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_ip_ead_rx(tor1, ES1_ID, "vrf-a", (lo2,), "ES-1 IP A-D")
      _expect_ip_ead_rx(tor1, ES1_ID, "vrf-b", (lo2,), "ES-1 IP A-D")
      _expect_no_ip_ead_rx(tor1, ES2_ID, "ES-2 has no IP A-D")
-@@ -2275,7 +2342,7 @@ def test_bpp_ip_ead_rx_dual_scope():
+@@ -2300,7 +2367,7 @@ def test_bpp_ip_ead_rx_dual_scope(set_vrf_auto_rt):
      import_rt = _vrf_rt(tor2, "vrf-a")
  
      _set_bpp(tor1, True)
@@ -5227,7 +5246,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo2,), "dual-scope baseline")
      _expect_export_clean(tor1, "dual-scope baseline export", members=1)
      baseline = _ip_ead_classification_snapshot(tor1, ES1_ID)
-@@ -2371,7 +2438,7 @@ def test_bpp_ip_ead_rx_label_mismatch():
+@@ -2396,7 +2463,7 @@ def test_bpp_ip_ead_rx_label_mismatch():
          "route-target import 65002:4001" % VRF_C
      )
      _set_bpp(tor1, True)
@@ -5236,7 +5255,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_ip_ead_rx(tor1, ES1_ID, "vrf-a", (lo,), "vrf-a still matches")
      _expect_export_clean(
          tor1,
-@@ -2407,7 +2474,9 @@ def test_bpp_ip_ead_rx_label_mismatch():
+@@ -2432,7 +2499,9 @@ def test_bpp_ip_ead_rx_label_mismatch():
      _clear_ip_ead(tor2)
      _set_bpp(tor1, False)
      _expect_ip_ead(
@@ -5247,7 +5266,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      )
      tor1.vtysh_cmd(
          "configure terminal\nrouter bgp 65001 vrf %s\naddress-family l2vpn evpn\n"
-@@ -2429,7 +2498,7 @@ def test_bpp_ip_ead_rx_no_rmac_ec():
+@@ -2454,7 +2523,7 @@ def test_bpp_ip_ead_rx_no_rmac_ec():
      asn = 65002
  
      _set_bpp(tor1, True)
@@ -5256,7 +5275,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_ip_ead_rx(tor1, ES1_ID, "vrf-a", (lo,), "with rmac")
      _expect_export_clean(tor1, "RMAC route exports one Member", members=1, vteps=(lo,))
  
-@@ -2491,7 +2560,7 @@ def test_bpp_ip_ead_rx_not_all_active():
+@@ -2516,7 +2585,7 @@ def test_bpp_ip_ead_rx_not_all_active():
      asn = 65002
  
      _set_bpp(tor1, True)
@@ -5265,7 +5284,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo,), "all-active baseline")
      _expect_export_clean(
          tor1, "all-active route exports one Member", members=1, vteps=(lo,)
-@@ -2567,7 +2636,7 @@ def test_bpp_ip_ead_rx_knob_off():
+@@ -2592,7 +2661,7 @@ def test_bpp_ip_ead_rx_knob_off():
      lo2 = tor_lo("tor2")
  
      _set_bpp(tor1, True)
@@ -5274,7 +5293,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo2,), "before knob off")
      _expect_export_clean(
          tor1, "knob-on classification exports objects", members=1, vteps=(lo2,)
-@@ -2599,8 +2668,8 @@ def test_bpp_ip_ead_rx_protection_off():
+@@ -2624,8 +2693,8 @@ def test_bpp_ip_ead_rx_protection_off():
      peers = (tor_lo("tor2"), tor_vtep("tor3"))
  
      _set_bpp(tor1, True)
@@ -5285,7 +5304,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_ip_ead_rx(tor1, ES1_ID, "vrf-a", peers, "with protection")
      _expect_export_clean(
          tor1, "protected RX exports both Members", members=2, vteps=peers
-@@ -2632,12 +2701,12 @@ def test_bpp_ip_ead_rx_remote_only_es():
+@@ -2657,12 +2726,12 @@ def test_bpp_ip_ead_rx_remote_only_es():
      tor2 = tgen.gears["tor2"]
  
      tor1.vtysh_cmd("configure terminal\ninterface hostbond2\nno evpn mh es-id")
@@ -5300,7 +5319,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      tor1.vtysh_cmd("configure terminal\ninterface hostbond2\nevpn mh es-id 2")
      _expect_no_ip_ead_rx(tor1, ES2_ID, "cleaned")
      _expect_no_exports(tor1, "remote-only RX cleanup has no exports")
-@@ -2649,15 +2718,18 @@ def test_bpp_neigh_sync_coexist():
+@@ -2674,15 +2743,18 @@ def test_bpp_neigh_sync_coexist():
          pytest.skip(tgen.errors)
  
      tor1 = tgen.gears["tor1"]
@@ -5323,7 +5342,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      marker = _export_marker(tor1)
  
      expected = {}
-@@ -2706,10 +2778,13 @@ def test_bpp_neigh_sync_coexist():
+@@ -2731,10 +2803,13 @@ def test_bpp_neigh_sync_coexist():
          assert result is None, result
  
      _expect_ip_ead_rx_all(tor1, ES1_ID, peers, "neighbor sync keeps RT-1")
@@ -5339,7 +5358,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_no_ip_ead_rx(tor1, ES1_ID, "neighbor-sync RT-1 cleanup")
      _expect_no_exports(tor1, "neighbor-sync BPP cleanup", released=True)
      _set_bpp(tor1, False)
-@@ -2728,11 +2803,8 @@ def _log_text(tgen, router, daemon):
+@@ -2753,11 +2828,8 @@ def _log_text(tgen, router, daemon):
          return f.read()
  
  
@@ -5353,7 +5372,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
  
      def _contexts():
          output = _log_text(tgen, router, "zebra")
-@@ -2740,7 +2812,7 @@ def _expect_br_port_context(tgen, router, ifname, after, *, delete=False):
+@@ -2765,7 +2837,7 @@ def _expect_br_port_context(tgen, router, ifname, after, *, delete=False):
          contexts = [
              line[line.index(needle) :] for line in output.splitlines() if needle in line
          ]
@@ -5362,7 +5381,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
  
      _, result = topotest.run_and_expect(_contexts, None, count=30, wait=1)
      assert result is None, result
-@@ -2756,11 +2828,10 @@ def _expect_br_port_context(tgen, router, ifname, after, *, delete=False):
+@@ -2781,11 +2853,10 @@ def _expect_br_port_context(tgen, router, ifname, after, *, delete=False):
  def _l2_br_port_update_cycle(tgen, local, ifname):
      marker = _log_text(tgen, local, "zebra")
      local.vtysh_cmd("configure terminal\ninterface %s\nno evpn mh es-id" % ifname)
@@ -5378,7 +5397,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      restored = _expect_br_port_context(tgen, local, ifname, marker)
      return removed, restored
  
-@@ -2856,7 +2927,9 @@ def _expect_eligible(router, esi, vtep_ips, msg, eligible=True, missing=None):
+@@ -2881,7 +2952,9 @@ def _expect_eligible(router, esi, vtep_ips, msg, eligible=True, missing=None):
                      return "%s not active in a ready vrf: %s" % (ip, ip_ad)
              elif rec and rec.get("eligible"):
                  return "%s still eligible: %s" % (ip, rec)
@@ -5389,7 +5408,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
                  got = sorted(name.removeprefix("VRF ") for name in rec.get("missingVrfs") or [])
                  if got != sorted(missing):
                      return "%s missingVrfs %s want %s" % (ip, got, missing)
-@@ -2941,7 +3014,7 @@ def test_bpp_zapi():
+@@ -2966,7 +3039,7 @@ def test_bpp_zapi():
      lo2 = tor_lo("tor2")
  
      _set_prot_debug(tor1, True)
@@ -5398,7 +5417,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "tor2 eligible")
      _expect_bpp_peer(tgen, tor1, ES1_ID, lo2, "add", "ADD logged")
-@@ -2965,23 +3038,39 @@ def test_bpp_l2_untouched():
+@@ -2990,23 +3063,39 @@ def test_bpp_l2_untouched():
  
      tor1 = tgen.gears["tor1"]
      tor2 = tgen.gears["tor2"]
@@ -5451,7 +5470,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
  
  
  def test_bpp_eligibility():
-@@ -2993,11 +3082,22 @@ def test_bpp_eligibility():
+@@ -3018,11 +3107,22 @@ def test_bpp_eligibility():
      tor2 = tgen.gears["tor2"]
      tor3 = tgen.gears["tor3"]
      peers = (tor_lo("tor2"), tor_vtep("tor3"))
@@ -5476,7 +5495,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, peers, "tor2 and tor3 eligible")
  
-@@ -3065,12 +3165,7 @@ def test_bpp_eligibility():
+@@ -3090,12 +3190,7 @@ def test_bpp_eligibility():
  
      def _expect_zebra_ops(expected, msg):
          def _check():
@@ -5490,7 +5509,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
              return None if got == expected else got
  
          _, result = topotest.run_and_expect(
-@@ -3079,7 +3174,7 @@ def test_bpp_eligibility():
+@@ -3104,7 +3199,7 @@ def test_bpp_eligibility():
          assert result is None, "%s: %s" % (msg, result)
  
      expected_ops = {lo: "add" for lo in peers}
@@ -5499,7 +5518,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_zebra_ops(expected_ops, "initial Zebra operations")
  
      all_mac_ip = json.loads(tor1.vtysh_cmd("show bgp l2vpn evpn route mac-ip json"))
-@@ -3103,6 +3198,7 @@ def test_bpp_eligibility():
+@@ -3128,6 +3223,7 @@ def test_bpp_eligibility():
          _expect_bpp_peer(tgen, tor1, ES1_ID, lo, "add", "one ADD", after=snap)
      text = _log_text(tgen, tor1, "zebra")
      new = text[len(snap) :] if text.startswith(snap) else text
@@ -5507,15 +5526,14 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      for lo in peers:
          adds = [ln for ln in _bpp_peer_lines(new, ES1_ID, "add") if lo in ln]
          assert len(adds) == 1, "want 1 ADD for %s, got %s" % (lo, adds)
-@@ -3121,25 +3217,37 @@ def test_bpp_eligibility_all_vrfs():
+@@ -3146,25 +3242,33 @@ def test_bpp_eligibility_all_vrfs(set_vrf_auto_rt):
      tor1 = tgen.gears["tor1"]
      tor2 = tgen.gears["tor2"]
      tor3 = tgen.gears["tor3"]
 +    lo2 = tor_lo("tor2")
      lo3 = tor_vtep("tor3")
  
-     _set_vrf_auto_rt(tor3, "vrf-b", False)
-+    tor3_auto_rt_restored = False
+     set_vrf_auto_rt(tor3, "vrf-b", False)
      _set_prot_debug(tor1, True)
 -    _set_bpp_if(tor2, ES_IF, True)
 -    _set_bpp_if(tor3, ES_IF, True)
@@ -5525,7 +5543,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
 -        tor1, ES1_ID, (lo3,), "tor3 missing vrf-b", eligible=False, missing=["vrf-b"]
 -    )
 -    snap = _log_text(tgen, tor1, "zebra")
--    _set_vrf_auto_rt(tor3, "vrf-b", True)
+-    set_vrf_auto_rt(tor3, "vrf-b", True)
 -    _expect_eligible(tor1, ES1_ID, (lo3,), "tor3 eligible after vrf-b")
 -    _expect_bpp_peer(tgen, tor1, ES1_ID, lo3, "add", "tor3 ADD", after=snap)
 -    _set_bpp(tor1, False)
@@ -5546,21 +5564,18 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
 +        )
 +        _expect_export_clean(tor1, "tor2 alone has all VRFs", members=1, vteps=(lo2,))
 +
-+        _set_vrf_auto_rt(tor3, "vrf-b", True)
-+        tor3_auto_rt_restored = True
++        set_vrf_auto_rt(tor3, "vrf-b", True)
 +        _expect_eligible(tor1, ES1_ID, (lo2, lo3), "both peers cover all VRFs")
 +        _expect_export_clean(tor1, "tor3 joins the group", members=2, vteps=(lo2, lo3))
 +    finally:
 +        _set_bpp(tor1, False)
 +        _clear_ip_ead(tor2)
 +        _clear_ip_ead(tor3)
-+        if not tor3_auto_rt_restored:
-+            _set_vrf_auto_rt(tor3, "vrf-b", True)
 +        _set_prot_debug(tor1, False)
  
  
  def test_bpp_new_local_vrf():
-@@ -3152,7 +3260,7 @@ def test_bpp_new_local_vrf():
+@@ -3177,7 +3281,7 @@ def test_bpp_new_local_vrf():
      lo2 = tor_lo("tor2")
  
      _set_prot_debug(tor1, True)
@@ -5569,7 +5584,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "before vrf-c")
      snap = _log_text(tgen, tor1, "zebra")
-@@ -3169,7 +3277,7 @@ def test_bpp_new_local_vrf():
+@@ -3194,7 +3298,7 @@ def test_bpp_new_local_vrf():
      _del_vrf_c_vlan(tor1)
      _del_vrf_c_vlan(tor2)
      _expect_ip_ead(
@@ -5578,7 +5593,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      )
      _clear_ip_ead(tor2)
      _set_prot_debug(tor1, False)
-@@ -3185,14 +3293,14 @@ def test_bpp_single_resolver():
+@@ -3210,14 +3314,14 @@ def test_bpp_single_resolver():
      lo2 = tor_lo("tor2")
  
      _set_prot_debug(tor1, True)
@@ -5596,7 +5611,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_eligible(tor1, ES1_ID, (lo2,), "restored")
      znew = _log_text(tgen, tor1, "zebra")[len(snap_z) :]
      bnew = _log_text(tgen, tor1, "bgpd")[len(snap_b) :]
-@@ -3221,7 +3329,7 @@ def test_bpp_rmac_common_multi_vrf():
+@@ -3246,7 +3350,7 @@ def test_bpp_rmac_common_multi_vrf():
  
      _set_prot_debug(tor1, True)
      snap = _log_text(tgen, tor1, "zebra")
@@ -5605,7 +5620,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "same rmac")
      _expect_bpp_peer(
-@@ -3248,7 +3356,7 @@ def test_bpp_rmac_latest():
+@@ -3273,7 +3377,7 @@ def test_bpp_rmac_latest():
      tor2.run("ip link set vlan4002 address %s" % mac_a)
  
      _set_prot_debug(tor1, True)
@@ -5614,7 +5629,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "common rmac")
      # The RMAC mismatch warning must be visible without protection debugging.
-@@ -3285,7 +3393,7 @@ def test_bpp_rmac_change():
+@@ -3310,7 +3414,7 @@ def test_bpp_rmac_change():
      old1, old2 = _if_mac(tor2, "vlan4001"), _if_mac(tor2, "vlan4002")
  
      _set_prot_debug(tor1, True)
@@ -5623,7 +5638,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "before rmac change")
      snap = _log_text(tgen, tor1, "zebra")
-@@ -3329,7 +3437,7 @@ def test_bpp_eligibility_order():
+@@ -3354,7 +3458,7 @@ def test_bpp_eligibility_order():
  
      _set_prot_debug(tor1, True)
      tor2.vtysh_cmd("configure terminal\n%s%s" % (rmap, nbr_cfg))
@@ -5632,7 +5647,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "per-ES only", eligible=False)
      snap = _log_text(tgen, tor1, "zebra")
-@@ -3361,7 +3469,7 @@ def test_bpp_rt4_initial_admission():
+@@ -3386,7 +3490,7 @@ def test_bpp_rt4_initial_admission():
      _set_rt4_filter(tor2, True)
      _set_prot_debug(tor1, True)
      marker = _log_text(tgen, tor1, "bgpd")
@@ -5641,7 +5656,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "eligible without rt4")
      _expect_bpp_peer(tgen, tor1, ES1_ID, lo2, "add", "ADD without rt4")
-@@ -3383,7 +3491,7 @@ def test_bpp_rt4_late_arrival():
+@@ -3408,7 +3512,7 @@ def test_bpp_rt4_late_arrival():
  
      _set_rt4_filter(tor2, True)
      _set_prot_debug(tor1, True)
@@ -5650,7 +5665,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "eligible")
      _expect_rt4(tor1, ES1_ID, lo2, False)
-@@ -3406,7 +3514,7 @@ def test_bpp_rt4_withdraw():
+@@ -3431,7 +3535,7 @@ def test_bpp_rt4_withdraw():
      lo2 = tor_lo("tor2")
  
      _set_prot_debug(tor1, True)
@@ -5659,7 +5674,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "with rt4")
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo2,), "RT-4 present RT-1 classified")
-@@ -3476,7 +3584,7 @@ def test_bpp_host_route_no_effect():
+@@ -3510,7 +3614,7 @@ def test_bpp_host_route_no_effect():
          return f"no RT-2 for {ip}"
  
      _set_prot_debug(tor1, True)
@@ -5668,7 +5683,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "before ping")
      snap = _log_text(tgen, tor1, "zebra")
-@@ -3504,7 +3612,7 @@ def test_bpp_other_esi():
+@@ -3538,7 +3642,7 @@ def test_bpp_other_esi():
  
      _set_prot_debug(tor1, True)
      snap = _log_text(tgen, tor1, "zebra")
@@ -5677,7 +5692,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (tor_lo("tor2"),), "tor2 eligible")
      _expect_eligible(tor1, ES1_ID, (lo4,), "tor4 never eligible", eligible=False)
-@@ -3525,7 +3633,7 @@ def test_bpp_non_l3mh_es():
+@@ -3559,7 +3663,7 @@ def test_bpp_non_l3mh_es():
  
      _set_prot_debug(tor1, True)
      snap = _log_text(tgen, tor1, "zebra")
@@ -5686,7 +5701,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (tor_lo("tor2"),), "ES-1")
      _expect_no_new_bpp_peer(tgen, tor1, snap, "no BPP_PEER for ES-2", esi=ES2_ID)
-@@ -3560,7 +3668,7 @@ def test_bpp_ineligible_rx():
+@@ -3594,7 +3698,7 @@ def test_bpp_ineligible_rx():
      _set_prot_debug(tor1, True)
      tor2.vtysh_cmd("configure terminal\n%s%s" % (rmap, nbr_cfg))
      snap = _log_text(tgen, tor1, "zebra")
@@ -5695,7 +5710,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "no rmac, not eligible", eligible=False)
      _expect_ip_ead_rx(
-@@ -3591,7 +3699,7 @@ def test_bpp_knob_off_del():
+@@ -3625,7 +3729,7 @@ def test_bpp_knob_off_del():
      lo2 = tor_lo("tor2")
  
      _set_prot_debug(tor1, True)
@@ -5704,7 +5719,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "before knob off")
      snap = _log_text(tgen, tor1, "zebra")
-@@ -3618,7 +3726,7 @@ def test_bpp_protection_off_del():
+@@ -3652,7 +3756,7 @@ def test_bpp_protection_off_del():
      lo2 = tor_lo("tor2")
  
      _set_prot_debug(tor1, True)
@@ -5713,7 +5728,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "protected")
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo2,), "protected RT-1 classified")
-@@ -3654,66 +3762,31 @@ def test_bpp_single_tor_enabled():
+@@ -3688,66 +3792,31 @@ def test_bpp_single_tor_enabled():
  
      tor1 = tgen.gears["tor1"]
      tor2 = tgen.gears["tor2"]
@@ -5800,7 +5815,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
  
  
  def test_bpp_remote_only_es_no_send():
-@@ -3727,11 +3800,11 @@ def test_bpp_remote_only_es_no_send():
+@@ -3761,11 +3830,11 @@ def test_bpp_remote_only_es_no_send():
      _set_prot_debug(tor1, True)
      tor1.vtysh_cmd("configure terminal\ninterface hostbond2\nno evpn mh es-id")
      snap = _log_text(tgen, tor1, "zebra")
@@ -5814,9 +5829,9 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      tor1.vtysh_cmd("configure terminal\ninterface hostbond2\nevpn mh es-id 2")
      _expect_no_ip_ead_rx(tor1, ES2_ID, "remote-only route withdrawn")
      _expect_no_exports(tor1, "remote-only cleanup has no exports")
-@@ -3750,8 +3823,8 @@ def test_bpp_vrf_leaves_ready_set():
+@@ -3784,8 +3853,8 @@ def test_bpp_vrf_leaves_ready_set(set_vrf_auto_rt):
  
-     _set_vrf_auto_rt(tor3, "vrf-b", False)
+     set_vrf_auto_rt(tor3, "vrf-b", False)
      _set_prot_debug(tor1, True)
 -    _set_bpp_if(tor2, ES_IF, True)
 -    _set_bpp_if(tor3, ES_IF, True)
@@ -5825,7 +5840,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(
          tor1, ES1_ID, (lo3,), "missing vrf-b", eligible=False, missing=["vrf-b"]
-@@ -3794,7 +3867,7 @@ def test_bpp_fanout():
+@@ -3828,7 +3897,7 @@ def test_bpp_fanout():
      lo2 = tor_lo("tor2")
  
      _set_prot_debug(tor1, True)
@@ -5834,7 +5849,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_eligible(tor1, ES1_ID, (lo2,), "tor2 eligible")
      _expect_entries(
-@@ -3829,7 +3902,7 @@ def test_bpp_pending_vlan():
+@@ -3863,7 +3932,7 @@ def test_bpp_pending_vlan():
      tor1 = tgen.gears["tor1"]
      tor2 = tgen.gears["tor2"]
  
@@ -5843,7 +5858,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_entries(
          tor1,
-@@ -3873,8 +3946,8 @@ def test_bpp_show_member():
+@@ -3907,8 +3976,8 @@ def test_bpp_show_member(set_vrf_auto_rt):
      macs2 = {_if_mac(tor2, "vlan4001"), _if_mac(tor2, "vlan4002")}
      macs3 = {_if_mac(tor3, "vlan4001"), _if_mac(tor3, "vlan4002")}
  
@@ -5854,10 +5869,10 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2, lo3), "tor2 and tor3 in member view")
  
-@@ -3907,8 +3980,8 @@ def test_bpp_group_all_vrfs():
+@@ -3941,8 +4010,8 @@ def test_bpp_group_all_vrfs(set_vrf_auto_rt):
      lo2, lo3 = tor_lo("tor2"), tor_vtep("tor3")
  
-     _set_vrf_auto_rt(tor3, "vrf-b", False)
+     set_vrf_auto_rt(tor3, "vrf-b", False)
 -    _set_bpp_if(tor2, ES_IF, True)
 -    _set_bpp_if(tor3, ES_IF, True)
 +    _set_peer_ip_ead(tor2, ES_IF, True)
@@ -5865,10 +5880,10 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2,), "Group is tor2 only")
  
-@@ -3931,8 +4004,8 @@ def test_bpp_vrf_no_per_evi():
+@@ -3965,8 +4034,8 @@ def test_bpp_vrf_no_per_evi(set_vrf_auto_rt):
  
-     _set_vrf_auto_rt(tor2, "vrf-b", False)
-     _set_vrf_auto_rt(tor3, "vrf-b", False)
+     set_vrf_auto_rt(tor2, "vrf-b", False)
+     set_vrf_auto_rt(tor3, "vrf-b", False)
 -    _set_bpp_if(tor2, ES_IF, True)
 -    _set_bpp_if(tor3, ES_IF, True)
 +    _set_peer_ip_ead(tor2, ES_IF, True)
@@ -5876,7 +5891,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_entries(
          tor1,
-@@ -3957,16 +4030,14 @@ def test_bpp_unprotected_l3mh_es():
+@@ -3991,16 +4060,14 @@ def test_bpp_unprotected_l3mh_es():
      tor2 = tgen.gears["tor2"]
  
      _expect_es_evi_l3vnis(tor1, None, "no L3VNI ES-EVI without protection")
@@ -5896,7 +5911,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_es_evi_l3vnis(tor1, ["__ordered__", 4001, 4002], "L3VNI ES-EVIs sent")
      _expect_entries(
-@@ -4001,7 +4072,7 @@ def test_bpp_member_rmac():
+@@ -4035,7 +4102,7 @@ def test_bpp_member_rmac():
  
      tor2.run("ip link set vlan4001 address %s" % mac)
      tor2.run("ip link set vlan4002 address %s" % mac)
@@ -5905,7 +5920,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2,), "member present")
      output = json.loads(
-@@ -4040,7 +4111,7 @@ def test_bpp_ipv6_vtep():
+@@ -4074,7 +4141,7 @@ def test_bpp_ipv6_vtep():
      tor3 = tgen.gears["tor3"]
      vtep = tor_vtep("tor3")
  
@@ -5914,7 +5929,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_json(
          tor1,
-@@ -4051,7 +4122,10 @@ def test_bpp_ipv6_vtep():
+@@ -4085,7 +4152,10 @@ def test_bpp_ipv6_vtep():
      _expect_ip_ead_rx(tor1, ES1_ID, "vrf-a", (vtep,), "IPv6 IP A-D classified")
      _expect_eligible(tor1, ES1_ID, (vtep,), "IPv6 VTEP eligible")
      _expect_export_clean(
@@ -5926,7 +5941,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      )
  
      _set_bpp(tor1, False)
-@@ -4070,8 +4144,8 @@ def test_bpp_dual_family_same_peer():
+@@ -4104,8 +4174,8 @@ def test_bpp_dual_family_same_peer():
      tor3 = tgen.gears["tor3"]
      lo2, lo3 = tor_lo("tor2"), tor_vtep("tor3")
  
@@ -5937,7 +5952,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2, lo3), "IPv4 and IPv6 Members")
      _expect_json(
-@@ -4091,7 +4165,7 @@ def test_bpp_dual_family_same_peer():
+@@ -4125,7 +4195,7 @@ def test_bpp_dual_family_same_peer():
      _clear_ip_ead(tor3)
      _expect_members(tor1, ES1_ID, (lo2,), "removing IPv6 keeps IPv4")
  
@@ -5946,7 +5961,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _clear_ip_ead(tor2)
      _expect_members(tor1, ES1_ID, (lo3,), "removing IPv4 keeps IPv6")
  
-@@ -4165,7 +4239,7 @@ def test_bpp_id_disjoint():
+@@ -4199,7 +4269,7 @@ def test_bpp_id_disjoint():
      tor2 = tgen.gears["tor2"]
      lo2 = tor_lo("tor2")
  
@@ -5955,7 +5970,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2,), "member present")
  
-@@ -4197,7 +4271,7 @@ def test_bpp_id_disjoint_same_vtep():
+@@ -4231,7 +4301,7 @@ def test_bpp_id_disjoint_same_vtep():
      tor2 = tgen.gears["tor2"]
      lo2 = tor_lo("tor2")
  
@@ -5964,7 +5979,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2,), "L3 member")
  
-@@ -4224,8 +4298,8 @@ def test_bpp_member_shared():
+@@ -4258,8 +4328,8 @@ def test_bpp_member_shared():
      tor2 = tgen.gears["tor2"]
      lo2 = tor_lo("tor2")
  
@@ -5975,7 +5990,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp_if(tor1, "hostbond2", True)
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2,), "ES-1 member")
-@@ -4240,7 +4314,7 @@ def test_bpp_member_shared():
+@@ -4274,7 +4344,7 @@ def test_bpp_member_shared():
      id2 = _member_view(tor1, ES2_ID)["members"][0]["nhId"]
      assert id1 == id2, "Member IDs %s vs %s" % (id1, id2)
  
@@ -5984,7 +5999,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_members(tor1, ES1_ID, (lo2,), "ES-1 keeps Member")
      _expect_json(
          tor1,
-@@ -4250,7 +4324,7 @@ def test_bpp_member_shared():
+@@ -4284,7 +4354,7 @@ def test_bpp_member_shared():
      )
      assert _member_view(tor1, ES1_ID)["members"][0]["nhId"] == id1
  
@@ -5993,7 +6008,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_members(tor1, ES1_ID, (), "Member deleted after last Group", bound=False)
  
      _set_bpp_if(tor1, "hostbond2", False)
-@@ -4267,8 +4341,8 @@ def test_bpp_group_per_es_same_peers():
+@@ -4301,8 +4371,8 @@ def test_bpp_group_per_es_same_peers():
      tor2 = tgen.gears["tor2"]
      lo2 = tor_lo("tor2")
  
@@ -6004,7 +6019,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp_if(tor1, "hostbond2", True)
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2,), "ES-1")
-@@ -4285,7 +4359,7 @@ def test_bpp_group_per_es_same_peers():
+@@ -4319,7 +4389,7 @@ def test_bpp_group_per_es_same_peers():
      assert es1["members"][0]["nhId"] == es2["members"][0]["nhId"]
      gid1 = es1["groupId"]
  
@@ -6013,7 +6028,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_members(tor1, ES1_ID, (lo2,), "ES-1 unchanged")
      assert _member_view(tor1, ES1_ID)["groupId"] == gid1
      _expect_json(
-@@ -4310,13 +4384,13 @@ def test_bpp_id_disjoint_churn():
+@@ -4344,13 +4414,13 @@ def test_bpp_id_disjoint_churn():
      tor3 = tgen.gears["tor3"]
      lo2, lo3 = tor_lo("tor2"), tor_vtep("tor3")
  
@@ -6030,7 +6045,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_members(tor1, ES1_ID, (lo2, lo3), "tor3 back")
  
      bpp = _bpp_ids(tor1, ES1_ID)
-@@ -4338,7 +4412,7 @@ def test_bpp_group_separate_from_l2_nhg():
+@@ -4372,7 +4442,7 @@ def test_bpp_group_separate_from_l2_nhg():
      tor2 = tgen.gears["tor2"]
      lo2 = tor_lo("tor2")
  
@@ -6039,7 +6054,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2,), "member present")
  
-@@ -4366,7 +4440,7 @@ def test_bpp_ids_stable():
+@@ -4400,7 +4470,7 @@ def test_bpp_ids_stable():
      mac = "02:02:00:00:00:22"
      old1, old2 = _if_mac(tor2, "vlan4001"), _if_mac(tor2, "vlan4002")
  
@@ -6048,7 +6063,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2,), "initial")
      before = _member_view(tor1, ES1_ID)
-@@ -4382,7 +4456,7 @@ def test_bpp_ids_stable():
+@@ -4416,7 +4486,7 @@ def test_bpp_ids_stable():
      )
      assert _member_view(tor1, ES1_ID)["groupId"] == gid
  
@@ -6057,7 +6072,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_members(tor1, ES1_ID, (lo2, tor_vtep("tor3")), "tor3 joins")
      after = _member_view(tor1, ES1_ID)
      assert after["groupId"] == gid
-@@ -4404,7 +4478,7 @@ def test_bpp_id_no_reuse():
+@@ -4438,7 +4508,7 @@ def test_bpp_id_no_reuse():
      tor2 = tgen.gears["tor2"]
      lo2 = tor_lo("tor2")
  
@@ -6066,7 +6081,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2,), "member present")
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo2,), "ES-1 RT-1 present")
-@@ -4412,7 +4486,7 @@ def test_bpp_id_no_reuse():
+@@ -4446,7 +4516,7 @@ def test_bpp_id_no_reuse():
      old_gid = old["groupId"]
      old_nid = old["members"][0]["nhId"]
  
@@ -6075,7 +6090,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_members(tor1, ES1_ID, (), "Member deleted", bound=False)
      _expect_no_ip_ead_rx(tor1, ES1_ID, "ES-1 RT-1 withdrawn")
      _expect_export_clean(
-@@ -4425,7 +4499,7 @@ def test_bpp_id_no_reuse():
+@@ -4459,7 +4529,7 @@ def test_bpp_id_no_reuse():
      )
  
      _set_bpp_if(tor1, "hostbond2", True)
@@ -6084,7 +6099,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_ip_ead_rx_all(tor1, ES2_ID, (lo2,), "ES-2 RT-1 present")
      _expect_json(
          tor1,
-@@ -4437,7 +4511,7 @@ def test_bpp_id_no_reuse():
+@@ -4471,7 +4541,7 @@ def test_bpp_id_no_reuse():
      assert es2["groupId"] != old_gid, (old, es2)
      assert es2["members"][0]["nhId"] != old_nid, (old, es2)
  
@@ -6093,7 +6108,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_members(tor1, ES1_ID, (lo2,), "member back")
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo2,), "ES-1 RT-1 restored")
      restored = _member_view(tor1, ES1_ID)
-@@ -4450,7 +4524,7 @@ def test_bpp_id_no_reuse():
+@@ -4484,7 +4554,7 @@ def test_bpp_id_no_reuse():
      )
      assert _id_errors(tor1, ES1_ID) == 0
  
@@ -6102,7 +6117,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_no_ip_ead_rx(tor1, ES2_ID, "ES-2 RT-1 withdrawn")
      _set_bpp_if(tor1, "hostbond2", False)
      _set_bpp(tor1, False)
-@@ -4554,7 +4628,13 @@ def _expect_export_clean(
+@@ -4588,7 +4658,13 @@ def _expect_export_clean(
  
  def _expect_no_exports(router, msg, released=False):
      _expect_export_clean(
@@ -6117,7 +6132,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      )
  
  
-@@ -4655,7 +4735,10 @@ def _expect_scale_export_events(router, after, peers, added, removed, msg):
+@@ -4689,7 +4765,10 @@ def _expect_scale_export_events(router, after, peers, added, removed, msg):
                  (ent.get("action"), ent.get("id")) for ent in groups
              ]
          elif any(vtep not in peers for vtep in member_adds + member_dels):
@@ -6129,7 +6144,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          elif not set(added).issubset(member_adds):
              error = "Member adds %s missing %s" % (member_adds, sorted(added))
          elif sorted(member_dels) != sorted(removed):
-@@ -4919,7 +5002,11 @@ def _expect_scale_ip_ead_tx(router):
+@@ -4953,7 +5032,11 @@ def _expect_scale_ip_ead_tx(router):
                  if route.get("esi") == esi and route.get("eth_tag") == ETH_TAG_ES
              ]
              if len(evi) != len(SCALE_VRFS):
@@ -6142,7 +6157,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
              got_rts = {
                  token
                  for route in evi
-@@ -5068,7 +5155,11 @@ def _expect_scale_export(router, peers, msg):
+@@ -5102,7 +5185,11 @@ def _expect_scale_export(router, peers, msg):
              if not binding or not group:
                  return "missing Binding %s or Group %s" % (ifname, esi)
              if binding.get("esi") != esi:
@@ -6155,7 +6170,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
              if binding.get("backupNhgId") != group.get("nhgId"):
                  return "Binding %s Group %s want %s" % (
                      ifname,
-@@ -5151,7 +5242,11 @@ def _expect_scale_ip_ead_rx(router, peers, msg):
+@@ -5185,7 +5272,11 @@ def _expect_scale_ip_ead_rx(router, peers, msg):
          esi = _scale_es_id(index)
          for vrf, _, _ in SCALE_VRFS:
              _expect_ip_ead_rx(
@@ -6168,7 +6183,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
              )
  
  
-@@ -5165,8 +5260,8 @@ def test_bpp_dplane_emit():
+@@ -5199,8 +5290,8 @@ def test_bpp_dplane_emit():
      tor3 = tgen.gears["tor3"]
      lo2, lo3 = tor_lo("tor2"), tor_vtep("tor3")
  
@@ -6179,7 +6194,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      marker = _export_marker(tor1)
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2, lo3), "members present")
-@@ -5234,7 +5329,7 @@ def test_bpp_config_order_export():
+@@ -5268,7 +5359,7 @@ def test_bpp_config_order_export():
      tor1 = tgen.gears["tor1"]
      tor2 = tgen.gears["tor2"]
  
@@ -6188,7 +6203,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _expect_ip_ead_rx_all(tor1, ES1_ID, (tor_lo("tor2"),), "remote RT-1 present")
      rt_state = _ip_ead_classification_snapshot(tor1, ES1_ID)
  
-@@ -5314,7 +5409,7 @@ def test_bpp_all_pending_no_binding():
+@@ -5348,7 +5439,7 @@ def test_bpp_all_pending_no_binding():
      tor1 = tgen.gears["tor1"]
      tor2 = tgen.gears["tor2"]
  
@@ -6197,7 +6212,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_export_clean(tor1, "initially active", members=1)
      _expect_ip_ead_rx_all(
-@@ -5341,7 +5436,9 @@ def test_bpp_all_pending_no_binding():
+@@ -5375,7 +5466,9 @@ def test_bpp_all_pending_no_binding():
                          l3vni=4001,
                      ),
                      "20": _pending(
@@ -6208,7 +6223,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
                      ),
                      "40": _pending(
                          ["no local ES", "no SVI or IP-VRF", "l3vni-neigh off"],
-@@ -5388,7 +5485,7 @@ def test_bpp_all_vlans_removed():
+@@ -5467,7 +5560,7 @@ def test_bpp_all_vlans_removed():
      tor2 = tgen.gears["tor2"]
      first_vid, last_vid = ES_VLANS
  
@@ -6217,7 +6232,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_export_clean(tor1, "initially active", members=1)
      _expect_ip_ead_rx_all(tor1, ES1_ID, (tor_lo("tor2"),), "initial RT-1 classified")
-@@ -5452,7 +5549,10 @@ def test_bpp_all_vlans_removed():
+@@ -5531,7 +5624,10 @@ def test_bpp_all_vlans_removed():
          tor1, ES1_ID, rt_state, "all local VLANs keep RT-1 classification"
      )
      _expect_export_clean(
@@ -6229,7 +6244,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      )
      _expect_export_events(tor1, marker, [], "second VLAN sends no export")
  
-@@ -5474,31 +5574,37 @@ def test_bpp_peer_join_leave():
+@@ -5553,31 +5649,37 @@ def test_bpp_peer_join_leave():
      tor3 = tgen.gears["tor3"]
      lo2, lo3 = tor_lo("tor2"), tor_vtep("tor3")
  
@@ -6272,7 +6287,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          "Group then Member on peer leave",
      )
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo2,), "departed peer RT-1 withdrawn")
-@@ -5519,16 +5625,21 @@ def test_bpp_last_peer():
+@@ -5598,16 +5700,21 @@ def test_bpp_last_peer():
      tor1 = tgen.gears["tor1"]
      tor2 = tgen.gears["tor2"]
  
@@ -6297,7 +6312,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      )
      _expect_export_events(
          tor1,
-@@ -5554,8 +5665,8 @@ def test_bpp_disable():
+@@ -5633,8 +5740,8 @@ def test_bpp_disable():
      tor2 = tgen.gears["tor2"]
      tor3 = tgen.gears["tor3"]
  
@@ -6308,7 +6323,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_export_clean(tor1, "protected", members=2)
      peers = (tor_lo("tor2"), tor_vtep("tor3"))
-@@ -5564,7 +5675,12 @@ def test_bpp_disable():
+@@ -5643,7 +5750,12 @@ def test_bpp_disable():
      marker = _export_marker(tor1)
      _set_bpp(tor1, False)
      _expect_export_clean(
@@ -6322,7 +6337,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      )
      _expect_export_events(
          tor1,
-@@ -5592,7 +5708,7 @@ def test_bpp_es_delete():
+@@ -5671,7 +5783,7 @@ def test_bpp_es_delete():
      tor1 = tgen.gears["tor1"]
      tor2 = tgen.gears["tor2"]
  
@@ -6331,7 +6346,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_export_clean(tor1, "protected", members=1)
      lo2 = tor_lo("tor2")
-@@ -5601,7 +5717,12 @@ def test_bpp_es_delete():
+@@ -5680,7 +5792,12 @@ def test_bpp_es_delete():
      marker = _export_marker(tor1)
      tor1.vtysh_cmd("configure terminal\ninterface %s\nno evpn mh es-id" % ES_IF)
      _expect_export_clean(
@@ -6345,7 +6360,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      )
      _expect_export_events(
          tor1,
-@@ -5633,8 +5754,8 @@ def test_bpp_per_evi_one_vrf():
+@@ -5712,8 +5829,8 @@ def test_bpp_per_evi_one_vrf(set_vrf_auto_rt):
      tor3 = tgen.gears["tor3"]
      lo2, lo3 = tor_lo("tor2"), tor_vtep("tor3")
  
@@ -6356,7 +6371,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_export_clean(tor1, "both peers", members=2)
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo2, lo3), "both peer RT-1 present")
-@@ -5649,7 +5770,10 @@ def test_bpp_per_evi_one_vrf():
+@@ -5728,7 +5845,10 @@ def test_bpp_per_evi_one_vrf(set_vrf_auto_rt):
      _expect_export_events(
          tor1,
          marker,
@@ -6368,7 +6383,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          "Group update before Member delete",
      )
      _expect_ip_ead_rx(tor1, ES1_ID, "vrf-a", (lo3,), "tor2 vrf-a RT removed")
-@@ -5663,7 +5787,10 @@ def test_bpp_per_evi_one_vrf():
+@@ -5742,7 +5862,10 @@ def test_bpp_per_evi_one_vrf(set_vrf_auto_rt):
      _expect_export_events(
          tor1,
          marker,
@@ -6380,7 +6395,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          "Member add before Group update",
      )
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo2, lo3), "tor2 RT-1 restored")
-@@ -5684,8 +5811,8 @@ def test_bpp_per_es_mass_withdraw():
+@@ -5763,8 +5886,8 @@ def test_bpp_per_es_mass_withdraw():
      tor3 = tgen.gears["tor3"]
      lo2, lo3 = tor_lo("tor2"), tor_vtep("tor3")
  
@@ -6391,7 +6406,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_export_clean(tor1, "both peers", members=2)
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo2, lo3), "mass-withdraw RT-1 present")
-@@ -5697,7 +5824,10 @@ def test_bpp_per_es_mass_withdraw():
+@@ -5776,7 +5899,10 @@ def test_bpp_per_es_mass_withdraw():
      _expect_export_events(
          tor1,
          marker,
@@ -6403,7 +6418,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          "first peer mass-withdraw",
      )
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo3,), "first peer RT-1 withdrawn")
-@@ -5706,7 +5836,12 @@ def test_bpp_per_es_mass_withdraw():
+@@ -5785,7 +5911,12 @@ def test_bpp_per_es_mass_withdraw():
      tor3.vtysh_cmd("configure terminal\ninterface %s\nno evpn mh es-id" % ES_IF)
      _expect_members(tor1, ES1_ID, (), "all peers withdrawn", bound=False)
      _expect_export_clean(
@@ -6417,7 +6432,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      )
      _expect_export_events(
          tor1,
-@@ -5737,8 +5872,8 @@ def test_bpp_peer_vtep_unreachable():
+@@ -5816,8 +5947,8 @@ def test_bpp_peer_vtep_unreachable():
      tor3 = tgen.gears["tor3"]
      lo2, lo3 = tor_lo("tor2"), tor_vtep("tor3")
  
@@ -6428,7 +6443,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_export_clean(tor1, "both peers", members=2)
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo2, lo3), "reachable peer RT-1 present")
-@@ -5750,7 +5885,10 @@ def test_bpp_peer_vtep_unreachable():
+@@ -5829,7 +5960,10 @@ def test_bpp_peer_vtep_unreachable():
      _expect_export_events(
          tor1,
          marker,
@@ -6440,7 +6455,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          "unreachable peer removed",
      )
      _expect_ip_ead_rx_all(
-@@ -5764,7 +5902,10 @@ def test_bpp_peer_vtep_unreachable():
+@@ -5843,7 +5977,10 @@ def test_bpp_peer_vtep_unreachable():
      _expect_export_events(
          tor1,
          marker,
@@ -6452,7 +6467,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          "reachable peer restored",
      )
      _expect_ip_ead_rx_all(
-@@ -5788,7 +5929,7 @@ def test_bpp_rmac_change_export():
+@@ -5867,7 +6004,7 @@ def test_bpp_rmac_change_export():
      new_mac = "44:38:39:00:00:99"
      old1, old2 = _if_mac(tor2, "vlan4001"), _if_mac(tor2, "vlan4002")
  
@@ -6461,7 +6476,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_export_clean(tor1, "initial RMAC", members=1)
      _expect_ip_ead_rx_all(tor1, ES1_ID, (lo2,), "initial RMAC RT-1")
-@@ -5819,7 +5960,10 @@ def test_bpp_rmac_change_export():
+@@ -5898,7 +6035,10 @@ def test_bpp_rmac_change_export():
      _expect_export_events(
          tor1,
          marker,
@@ -6473,7 +6488,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          "RMAC changes Member and Group only",
      )
  
-@@ -5842,6 +5986,7 @@ def test_bpp_shared_member_rmac(withdraw_first):
+@@ -5921,6 +6061,7 @@ def test_bpp_shared_member_rmac(withdraw_first):
      old, old_vrf_b = (_if_mac(source, dev) for dev in ("vlan4001", "vlan4002"))
      new = "44:38:39:00:00:99"
      interfaces = {ES1_ID: ES_IF, ES2_ID: "hostbond2"}
@@ -6481,7 +6496,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
  
      def snapshot(esis):
          tables = _export(receiver)["tables"]
-@@ -5886,7 +6031,7 @@ def test_bpp_shared_member_rmac(withdraw_first):
+@@ -5965,7 +6106,7 @@ def test_bpp_shared_member_rmac(withdraw_first):
          assert result is None, f"duplicate IP A-D paths did not converge: {result}"
  
      def withdraw(esi):
@@ -6490,7 +6505,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          _expect_no_ip_ead_rx(receiver, esi, "ES IP A-D routes withdrawn")
          _expect_json(
              receiver,
-@@ -5897,9 +6042,10 @@ def test_bpp_shared_member_rmac(withdraw_first):
+@@ -5976,9 +6117,10 @@ def test_bpp_shared_member_rmac(withdraw_first):
  
      try:
          # Leave ES1 in vrf-a and ES2 in vrf-b so only ES1 sees the RMAC change.
@@ -6504,7 +6519,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          source.cmd_raises(f"ip link set dev vlan4002 address {old}")
          for router in (source, receiver):
              for interface in interfaces.values():
-@@ -5959,7 +6105,7 @@ def test_bpp_shared_member_rmac(withdraw_first):
+@@ -6038,7 +6180,7 @@ def test_bpp_shared_member_rmac(withdraw_first):
          withdraw(ES2_ID)
          expect_exports("ES1 keeps the shared Member", remaining=ES1_ID)
          marker = _export_marker(receiver)
@@ -6513,7 +6528,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          _expect_ip_ead_rx(receiver, ES2_ID, "vrf-b", (vtep,), "ES2 returns", rmac=old)
          expect_exports("ES2 rejoins without replacing the Member")
          returned, groups, rmac = snapshot(interfaces)
-@@ -5980,8 +6126,10 @@ def test_bpp_shared_member_rmac(withdraw_first):
+@@ -6059,8 +6201,10 @@ def test_bpp_shared_member_rmac(withdraw_first):
          for router in (receiver, source):
              for interface in interfaces.values():
                  _set_bpp_if(router, interface, False)
@@ -6526,7 +6541,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          receiver.run("bridge vlan del vid 777 dev hostbond2")
          source.run(f"ip link set dev vlan4001 address {old}")
          source.run(f"ip link set dev vlan4002 address {old_vrf_b}")
-@@ -5994,51 +6142,77 @@ def test_bpp_local_link_down():
+@@ -6073,51 +6217,77 @@ def test_bpp_local_link_down():
  
      tor1 = tgen.gears["tor1"]
      tor2 = tgen.gears["tor2"]
@@ -6638,7 +6653,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, False)
      _clear_ip_ead(tor2)
      _expect_no_ip_ead_rx(tor1, ES1_ID, "local-link RT-1 cleanup")
-@@ -6053,8 +6227,8 @@ def test_bpp_replay():
+@@ -6132,8 +6302,8 @@ def test_bpp_replay():
      tor2 = tgen.gears["tor2"]
      tor3 = tgen.gears["tor3"]
  
@@ -6649,7 +6664,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_export_clean(tor1, "before replay", members=2)
      peers = (tor_lo("tor2"), tor_vtep("tor3"))
-@@ -6106,7 +6280,7 @@ def test_bpp_replay_idempotent():
+@@ -6185,7 +6355,7 @@ def test_bpp_replay_idempotent():
      tor1 = tgen.gears["tor1"]
      tor2 = tgen.gears["tor2"]
  
@@ -6658,7 +6673,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_export_clean(tor1, "before repeated replay", members=1)
      _expect_ip_ead_rx_all(
-@@ -6141,7 +6315,7 @@ def test_bpp_config_reload():
+@@ -6220,7 +6390,7 @@ def test_bpp_config_reload():
      tor1 = tgen.gears["tor1"]
      tor2 = tgen.gears["tor2"]
  
@@ -6667,7 +6682,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_export_clean(tor1, "before config reload", members=1)
      _expect_ip_ead_rx_all(tor1, ES1_ID, (tor_lo("tor2"),), "config reload RT-1 present")
-@@ -6263,15 +6437,7 @@ def test_bpp_scale():
+@@ -6342,15 +6512,7 @@ def test_bpp_scale():
          bindings = (before.get("tables") or {}).get("bindings")
  
          marker = _expect_export_quiescent(tor1, "scale setup export settled")
@@ -6684,7 +6699,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
  
          remaining = tuple(tor_vtep(name) for name in ("tor2", "tor3"))
          _expect_scale_export(tor1, remaining, "peer churn withdrawal")
-@@ -6289,15 +6455,7 @@ def test_bpp_scale():
+@@ -6368,15 +6530,7 @@ def test_bpp_scale():
          )
  
          marker = _expect_export_quiescent(tor1, "scale withdrawal export settled")
@@ -6701,7 +6716,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
  
          _expect_scale_export(tor1, peers, "peer churn restoration")
          _expect_scale_ip_ead_rx(tor1, peers, "scale RT-1 restoration")
-@@ -6313,12 +6471,18 @@ def test_bpp_scale():
+@@ -6392,12 +6546,18 @@ def test_bpp_scale():
              msg="scale restoration has no Binding updates",
          )
      finally:
@@ -6721,7 +6736,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      )
      for index in range(1, SCALE_ES_COUNT + 1):
          _expect_no_ip_ead_rx(
-@@ -6338,7 +6502,7 @@ def test_bpp_fpm_kernel_disjoint():
+@@ -6417,7 +6577,7 @@ def test_bpp_fpm_kernel_disjoint():
      tor2 = tgen.gears["tor2"]
      lo2 = tor_lo("tor2")
  
@@ -6730,7 +6745,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2,), "member present")
      _expect_export_clean(tor1, "typed IDs", members=1, groups=1, bindings=1)
-@@ -6385,11 +6549,10 @@ def test_bpp_l2_br_port_unchanged():
+@@ -6464,11 +6624,10 @@ def test_bpp_l2_br_port_unchanged():
  
      tor1.vtysh_cmd("configure terminal\ndebug zebra dplane detailed")
      baseline_ctx = _l2_br_port_update_cycle(tgen, tor1, l2_if)
@@ -6744,7 +6759,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2,), "member present")
      _expect_export_clean(tor1, "hostbond1 Binding", bindings=1)
-@@ -6424,7 +6587,7 @@ def test_bpp_l2vni_on_bd_binding():
+@@ -6503,7 +6662,7 @@ def test_bpp_l2vni_on_bd_binding():
      tor2 = tgen.gears["tor2"]
      lo2 = tor_lo("tor2")
  
@@ -6753,7 +6768,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2,), "member present")
      _expect_export_clean(tor1, "protection Binding", bindings=1)
-@@ -6547,7 +6710,7 @@ def test_bpp_export_status():
+@@ -6626,7 +6785,7 @@ def test_bpp_export_status():
      tor2 = tgen.gears["tor2"]
      lo2 = tor_lo("tor2")
  
@@ -6762,7 +6777,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      _set_bpp(tor1, True)
      _expect_members(tor1, ES1_ID, (lo2,), "member present")
      _expect_export_clean(
-@@ -6570,6 +6733,9 @@ def test_bpp_export_status():
+@@ -6649,6 +6808,9 @@ def test_bpp_export_status():
  
  
  def test_bpp_export_failure_status():
@@ -6772,7 +6787,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      tgen = get_topogen()
      if tgen.routers_have_failure():
          pytest.skip(tgen.errors)
-@@ -6586,10 +6752,11 @@ def test_bpp_export_failure_status():
+@@ -6665,10 +6827,11 @@ def test_bpp_export_failure_status():
  
      for object_name, op in operations.items():
          marker = _export_marker(tor1)
@@ -6787,7 +6802,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          _set_bpp(tor1, True)
          _expect_failed_completion(
              tor1, marker, op, "add", "failed %s ADD is visible" % object_name
-@@ -6638,7 +6805,7 @@ def test_bpp_export_failure_status():
+@@ -6717,7 +6880,7 @@ def test_bpp_export_failure_status():
          )
  
      for object_name, op in operations.items():
@@ -6796,7 +6811,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          _set_bpp(tor1, True)
          _expect_export_clean(
              tor1,
-@@ -6652,13 +6819,16 @@ def test_bpp_export_failure_status():
+@@ -6731,13 +6894,16 @@ def test_bpp_export_failure_status():
          tables = _export(tor1).get("tables") or {}
          old_member_id = next(iter(tables["members"].values()))["nhId"]
          old_group_id = next(iter(tables["groups"].values()))["nhgId"]
@@ -6818,7 +6833,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          )
          _set_bpp(tor1, False)
          _expect_failed_completion(
-@@ -6745,6 +6915,9 @@ def test_bpp_export_failure_status():
+@@ -6824,6 +6990,9 @@ def test_bpp_export_failure_status():
  
  
  def test_bpp_replay_binding_delete_and_add_completions():
@@ -6828,7 +6843,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      tgen = get_topogen()
      if tgen.routers_have_failure():
          pytest.skip(tgen.errors)
-@@ -6753,26 +6926,30 @@ def test_bpp_replay_binding_delete_and_add_completions():
+@@ -6832,26 +7001,30 @@ def test_bpp_replay_binding_delete_and_add_completions():
      op = "BR_PORT_UPDATE"
      fail = "test zebra evpn mh bridge-port-protection fail-next binding"
      try:
@@ -6864,7 +6879,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
          tor1.vtysh_cmd("clear evpn mh bridge-port-protection replay")
  
          def replay_results():
-@@ -6784,7 +6961,9 @@ def test_bpp_replay_binding_delete_and_add_completions():
+@@ -6863,7 +7036,9 @@ def test_bpp_replay_binding_delete_and_add_completions():
              return [
                  (event["action"], event.get("result"))
                  for event in events
@@ -6875,7 +6890,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
              ]
  
          _, results = topotest.run_and_expect(
-@@ -6802,7 +6981,7 @@ def _zebra_test_command(router, command):
+@@ -6881,7 +7056,7 @@ def _zebra_test_command(router, command):
      rc, stdout, stderr = router.net.cmd_status(
          ["vtysh", "-d", "zebra", "-c", command], warn=False
      )
@@ -6885,7 +6900,7 @@ index 08b0c8690f60078b51ffa1fd2e8bf1c880840236..4f534eb8e73a6f16a3d1001ba1d78e51
      assert rc == 0, stdout + stderr
  
 diff --git a/tests/topotests/lib/evpn.py b/tests/topotests/lib/evpn.py
-index 37c418db3ec17cea0ff1b4dea0ea237c45b30631..382557e1d93769e41fb3abefcc372dcbf1a3b89e 100644
+index 37c418db3e..382557e1d9 100644
 --- a/tests/topotests/lib/evpn.py
 +++ b/tests/topotests/lib/evpn.py
 @@ -2222,13 +2222,13 @@ def evpn_kernel_neighbors(node, interface, ip):
@@ -6907,7 +6922,7 @@ index 37c418db3ec17cea0ff1b4dea0ea237c45b30631..382557e1d93769e41fb3abefcc372dcb
              (leaf, f"198.51.{100 + index}.{seq % 250 + 1}/32")
 diff --git a/tests/topotests/lib/evpn_packets.py b/tests/topotests/lib/evpn_packets.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..2088eb96fa1d9d71141c61b572f583c2b0abfd5f
+index 0000000000..2088eb96fa
 --- /dev/null
 +++ b/tests/topotests/lib/evpn_packets.py
 @@ -0,0 +1,146 @@
@@ -7059,7 +7074,7 @@ index 0000000000000000000000000000000000000000..2088eb96fa1d9d71141c61b572f583c2
 +    operations[sys.argv[1]](*sys.argv[2:])
 diff --git a/tests/topotests/lib/l3mh_netlink.py b/tests/topotests/lib/l3mh_netlink.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..cf94bf3ddae88802813df16c568cf2d494c2d761
+index 0000000000..cf94bf3dda
 --- /dev/null
 +++ b/tests/topotests/lib/l3mh_netlink.py
 @@ -0,0 +1,177 @@
@@ -7242,7 +7257,7 @@ index 0000000000000000000000000000000000000000..cf94bf3ddae88802813df16c568cf2d4
 +    _read_binding_events(*sys.argv[1:])
 diff --git a/tests/topotests/lib/linux.py b/tests/topotests/lib/linux.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..16186fa65a6aa406b47cfad9a1ff09d43a57d327
+index 0000000000..16186fa65a
 --- /dev/null
 +++ b/tests/topotests/lib/linux.py
 @@ -0,0 +1,105 @@
@@ -7352,7 +7367,7 @@ index 0000000000000000000000000000000000000000..16186fa65a6aa406b47cfad9a1ff09d4
 +        ["ping", "-i", str(interval), "-w", str(deadline), str(destination)]
 +    )
 diff --git a/tests/topotests/lib/topogen.py b/tests/topotests/lib/topogen.py
-index 7d2d1c205cd072b735ca5312df08b9ea97d9c227..d33331e0acb50eb6ced5b6e8df3984fd221a5015 100644
+index 7d2d1c205c..d33331e0ac 100644
 --- a/tests/topotests/lib/topogen.py
 +++ b/tests/topotests/lib/topogen.py
 @@ -130,6 +130,21 @@ tgen_defaults = {
@@ -7389,7 +7404,7 @@ index 7d2d1c205cd072b735ca5312df08b9ea97d9c227..d33331e0acb50eb6ced5b6e8df3984fd
      def add_router(self, name=None, cls=None, **params):
          """
 diff --git a/tests/topotests/lib/topotest.py b/tests/topotests/lib/topotest.py
-index 210567568da3efda39e5d348710317a7045bdb38..377e812e134cbc657f6e4aa21a89fc3ca8c0ae5a 100644
+index 210567568d..377e812e13 100644
 --- a/tests/topotests/lib/topotest.py
 +++ b/tests/topotests/lib/topotest.py
 @@ -761,6 +761,189 @@ def module_present(module, load=True):
@@ -7584,7 +7599,7 @@ index 210567568da3efda39e5d348710317a7045bdb38..377e812e134cbc657f6e4aa21a89fc3c
      Compare two version strings and returns:
 diff --git a/tests/zebra/l3mh_test.c b/tests/zebra/l3mh_test.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..16a9407b9b1d66967410293333ea0bb6e4146daa
+index 0000000000..16a9407b9b
 --- /dev/null
 +++ b/tests/zebra/l3mh_test.c
 @@ -0,0 +1,339 @@
@@ -7928,7 +7943,7 @@ index 0000000000000000000000000000000000000000..16a9407b9b1d66967410293333ea0bb6
 +
 +FRR_MODULE_SETUP(.name = "l3mh_test", .version = "1", .init = l3mh_test_init);
 diff --git a/tests/zebra/subdir.am b/tests/zebra/subdir.am
-index 9b361843795918bc580ce01e7cc97a725cd261b0..3caf1f0a6730ffb8f7a8f133c769c7ee52772298 100644
+index 9b36184379..3caf1f0a67 100644
 --- a/tests/zebra/subdir.am
 +++ b/tests/zebra/subdir.am
 @@ -25,6 +25,16 @@ tests_zebra_test_evpn_l3mh_neigh_CFLAGS = $(TESTS_CFLAGS)
