@@ -67,3 +67,5 @@
 # EVPN L3MH port-down handoff and recovery, FRR PR #24584
 0142-bgpd-zebra-EVPN-L3MH-port-handoff.patch
 0143-tests-cover-EVPN-L3MH-port-handoff.patch
+0144-zebra-Add-bridge-port-protection-FPM-contract.patch
+0145-SONiC-ONLY-distribute-protection-encoder-header.patch
