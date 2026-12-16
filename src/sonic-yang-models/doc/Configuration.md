@@ -1504,6 +1504,10 @@ The **EVPN_MH_GLOBAL** table has a single `default` entry for device-wide EVPN m
 
 Set `l3_neigh_down_peering_time` to override Zebra's 60-second L3MH port-down timer.
 The allowed range is 1 to 86400 seconds. Removing the field restores the FRR default.
+With `frrcfgd` enabled, changes to this field take effect on the running switch.
+In template-only routing configuration modes, the BGP container reads the field
+when it renders the Zebra configuration at startup. Adding, changing, or removing
+the field takes effect on the next BGP container restart.
 
 ```json
 {
