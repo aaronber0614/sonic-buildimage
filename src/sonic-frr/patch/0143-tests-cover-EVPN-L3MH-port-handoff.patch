@@ -15,34 +15,39 @@ Assert that port events start a probe without a neighbor deletion.
 Gate probe execution and completion to cover empty slots, replacement
 bindings, and VLAN moves.
 
+Replay nbrmgrd's resolve request with protection disabled for ARP and
+ND. Gate readback across port return, expiry and peer takeover, and
+exercise failure on either side of probe execution. Gate repair
+writes across local learning, expiry and peer takeover.
+
 [Local integration: rebased over the merged L3MH topotest updates
 (set_vrf_auto_rt fixture, leaf1 zebra options, router flag).]
 
 Signed-off-by: Patrice Brissette <pbrisset@cisco.com>
 ---
- tests/topotests/bgp_evpn_l3mh/evpn_rawpeer.py |    6 +-
- .../topotests/bgp_evpn_l3mh/l3mh_topology.py  |  151 +-
- tests/topotests/bgp_evpn_l3mh/leaf4/frr.conf  |   52 +
- .../topotests/bgp_evpn_l3mh/test_evpn_l3mh.py |   84 +-
- .../bgp_evpn_l3mh/test_evpn_l3mh_neighbors.py |  696 ++++++++-
- .../bgp_evpn_l3mh/test_evpn_l3mh_vni.py       |  225 ++-
- .../bgp_evpn_l3mh/test_evpn_l3mh_wire.py      |    4 +
- .../bgp_evpn_l3mh_bp_down/__init__.py         |    1 +
- .../bgp_evpn_l3mh_bp_down/support.py          |  195 +++
- .../test_evpn_l3mh_aging.py                   |  486 +++++++
- .../test_evpn_l3mh_port_events.py             |  206 +++
- .../test_evpn_l3mh_races.py                   | 1264 +++++++++++++++++
- .../test_evpn_l3mh_three_peers.py             |  958 +++++++++++++
- .../bgp_evpn_mh_bpp/test_bgp_evpn_mh_bpp.py   |  895 +++++++-----
- tests/topotests/lib/evpn.py                   |    6 +-
- tests/topotests/lib/evpn_packets.py           |  146 ++
- tests/topotests/lib/l3mh_netlink.py           |  177 +++
- tests/topotests/lib/linux.py                  |  105 ++
- tests/topotests/lib/topogen.py                |   19 +-
- tests/topotests/lib/topotest.py               |  183 +++
- tests/zebra/l3mh_test.c                       |  339 +++++
- tests/zebra/subdir.am                         |   10 +
- 22 files changed, 5692 insertions(+), 516 deletions(-)
+ tests/topotests/bgp_evpn_l3mh/evpn_rawpeer.py      |    6 +-
+ tests/topotests/bgp_evpn_l3mh/l3mh_topology.py     |  151 +-
+ tests/topotests/bgp_evpn_l3mh/leaf4/frr.conf       |   52 +
+ tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh.py    |   87 +-
+ .../bgp_evpn_l3mh/test_evpn_l3mh_neighbors.py      |  696 ++++++++--
+ .../topotests/bgp_evpn_l3mh/test_evpn_l3mh_vni.py  |  225 ++-
+ .../topotests/bgp_evpn_l3mh/test_evpn_l3mh_wire.py |    4 +
+ tests/topotests/bgp_evpn_l3mh_bp_down/__init__.py  |    1 +
+ tests/topotests/bgp_evpn_l3mh_bp_down/support.py   |  194 +++
+ .../bgp_evpn_l3mh_bp_down/test_evpn_l3mh_aging.py  |  486 +++++++
+ .../test_evpn_l3mh_port_events.py                  |  206 +++
+ .../bgp_evpn_l3mh_bp_down/test_evpn_l3mh_races.py  | 1460 ++++++++++++++++++++
+ .../test_evpn_l3mh_three_peers.py                  |  958 +++++++++++++
+ .../bgp_evpn_mh_bpp/test_bgp_evpn_mh_bpp.py        |  895 +++++++-----
+ tests/topotests/lib/evpn.py                        |    6 +-
+ tests/topotests/lib/evpn_packets.py                |  146 ++
+ tests/topotests/lib/l3mh_netlink.py                |  210 +++
+ tests/topotests/lib/linux.py                       |  105 ++
+ tests/topotests/lib/topogen.py                     |   19 +-
+ tests/topotests/lib/topotest.py                    |  183 +++
+ tests/zebra/l3mh_test.c                            |  339 +++++
+ tests/zebra/subdir.am                              |   10 +
+ 22 files changed, 5923 insertions(+), 516 deletions(-)
  create mode 100644 tests/topotests/bgp_evpn_l3mh/leaf4/frr.conf
  create mode 100644 tests/topotests/bgp_evpn_l3mh_bp_down/__init__.py
  create mode 100644 tests/topotests/bgp_evpn_l3mh_bp_down/support.py
@@ -395,7 +400,7 @@ index 0000000000..b22ecc807f
 + exit-address-family
 +!
 diff --git a/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh.py b/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh.py
-index 3c05514bb0..e9af538ae7 100644
+index 3c05514bb0..2b447c1014 100644
 --- a/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh.py
 +++ b/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh.py
 @@ -10,8 +10,19 @@ from lib import topotest
@@ -470,7 +475,7 @@ index 3c05514bb0..e9af538ae7 100644
      assert result is None, result
  
  
-@@ -735,3 +726,38 @@ def test_pure_l3_etag_svi_in_other_vrf_not_installed():
+@@ -735,3 +726,41 @@ def test_pure_l3_etag_svi_in_other_vrf_not_installed():
          lambda: _synced(HOST3_IP, svi),
          "host3 not synced once %s is back in %s" % (svi, VRF),
      )
@@ -485,30 +490,33 @@ index 3c05514bb0..e9af538ae7 100644
 +    leaf1 = tgen.gears["leaf1"]
 +    command = "evpn mh l3-neigh-down-peering-time"
 +
-+    def _wait_time():
-+        return json.loads(leaf1.vtysh_cmd("show evpn json"))["l3NeighWaitTime"]
++    def _down_peering_time():
++        status = json.loads(leaf1.vtysh_cmd("show evpn json"))
++        value = status["l3NeighDownPeeringTime"]
++        assert "l3NeighWaitTime" not in status
++        return value
 +
 +    running = leaf1.vtysh_cmd("show running-config")
 +    assert command not in running
-+    assert _wait_time() == 60
++    assert _down_peering_time() == 60
 +
 +    leaf1.vtysh_cmd("configure terminal\n%s 45\n" % command)
 +    running = leaf1.vtysh_cmd("show running-config")
 +    assert "%s 45" % command in running
-+    assert _wait_time() == 45
++    assert _down_peering_time() == 45
 +
 +    # The positive form requires a duration and the no form takes none.
 +    leaf1.vtysh_cmd(f"configure terminal\n{command}\nno {command} 30\n")
-+    assert _wait_time() == 45
++    assert _down_peering_time() == 45
 +
 +    # Values outside the CLI range must not change the configured value.
 +    leaf1.vtysh_cmd("configure terminal\n%s 0\n%s 86401\n" % (command, command))
-+    assert _wait_time() == 45
++    assert _down_peering_time() == 45
 +
 +    leaf1.vtysh_cmd("configure terminal\nno %s\n" % command)
 +    running = leaf1.vtysh_cmd("show running-config")
 +    assert command not in running
-+    assert _wait_time() == 60
++    assert _down_peering_time() == 60
 diff --git a/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_neighbors.py b/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_neighbors.py
 index 96b56722c0..b076ec5ffe 100644
 --- a/tests/topotests/bgp_evpn_l3mh/test_evpn_l3mh_neighbors.py
@@ -1578,10 +1586,10 @@ index 0000000000..123f92c12d
 +# SPDX-License-Identifier: ISC
 diff --git a/tests/topotests/bgp_evpn_l3mh_bp_down/support.py b/tests/topotests/bgp_evpn_l3mh_bp_down/support.py
 new file mode 100644
-index 0000000000..4d2a0a7564
+index 0000000000..0ba5d07041
 --- /dev/null
 +++ b/tests/topotests/bgp_evpn_l3mh_bp_down/support.py
-@@ -0,0 +1,195 @@
+@@ -0,0 +1,194 @@
 +# SPDX-License-Identifier: ISC
 +# Copyright (c) 2026 Cisco Systems, Inc.
 +
@@ -1613,9 +1621,8 @@ index 0000000000..4d2a0a7564
 +    output = linux.neighbor_show(leaf, ip, svi).strip()
 +    words = output.split()
 +    if state:
-+        if state not in words or (
-+            (state != "FAILED" or "lladdr" in words) and mac not in words
-+        ):
++        has_mac = state not in ("FAILED", "INCOMPLETE") or "lladdr" in words
++        if state not in words or (has_mac and mac not in words):
 +            return f"{leaf.name} {ip} on {svi}: expected {mac} {state}, got {output!r}"
 +    elif words:
 +        return f"{leaf.name} {ip} on {svi}: expected no neighbor, got {output!r}"
@@ -2483,12 +2490,14 @@ index 0000000000..76a89926a7
 +    assert not events.route(owner, replacement)
 diff --git a/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_races.py b/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_races.py
 new file mode 100644
-index 0000000000..d34979f364
+index 0000000000..4d8a1b1f38
 --- /dev/null
 +++ b/tests/topotests/bgp_evpn_l3mh_bp_down/test_evpn_l3mh_races.py
-@@ -0,0 +1,1264 @@
+@@ -0,0 +1,1460 @@
 +# SPDX-License-Identifier: ISC
 +# Copyright (c) 2026 Cisco Systems, Inc.
++
++from pathlib import Path
 +
 +import pytest
 +
@@ -2496,6 +2505,7 @@ index 0000000000..d34979f364
 +from lib import linux, topotest
 +from lib.l3mh_netlink import (
 +    NEIGH_ADD,
++    NUD_PERMANENT,
 +    NUD_PROBE,
 +    check_fdb_delete,
 +    check_probe,
@@ -2503,6 +2513,7 @@ index 0000000000..d34979f364
 +    has_dynamic_fdb,
 +    observe_failure,
 +    observe_probe,
++    resolve_neighbor,
 +    watch_binding,
 +)
 +from lib.topogen import get_frrdir
@@ -2513,6 +2524,7 @@ index 0000000000..d34979f364
 +    VID,
 +    es_rd,
 +    events,
++    kernel_binding_mismatch,
 +    per_es_route_targets,
 +    send_arp,
 +    start_topology,
@@ -2542,6 +2554,197 @@ index 0000000000..d34979f364
 +
 +def control(leaf, command):
 +    return leaf.vtysh_cmd(f"test zebra l3mh {command}", daemon="zebra", raises=True)
++
++
++@pytest.mark.parametrize(
++    ("events", "ordering"),
++    (
++        ("ipv4", "hold"),
++        ("ipv6", "hold"),
++        ("ipv4", "port-up"),
++        ("ipv4", "expiry"),
++        ("ipv4", "peer-takeover"),
++        ("ipv4", "probe-queued"),
++        ("ipv4", "probe-queued-failed"),
++    ),
++    indirect=("events",),
++)
++def test_fdb_flush_resolution_during_l3mh_hold(events, ordering):
++    owner, peer, _ = events.leaves
++    owner.vtysh_cmd(
++        f"configure terminal\ninterface {PORT}\n no {PROTECTION}", raises=True
++    )
++    entry = events.binding(170)
++    events.learn(owner, entry)
++    events.settle()
++    version = l3mh._local_rt2_version(owner, entry[0])
++    assert version is not None
++
++    events.flap("down")
++    assert not kernel_binding_mismatch(
++        owner, entry, "PERMANENT", extern_learn=True, pinned=True
++    )
++    assert events.status(entry, "PERMANENT")["l3mhState"] == "handoff-wait"
++    queued_probe = ordering.startswith("probe-queued")
++    if queued_probe:
++        control(owner, f"arm before-probe {entry[0]}")
++        events.flap("up")
++        control(owner, "held-existing-only before")
++    elif ordering != "hold":
++        control(owner, f"arm after-read {entry[0]}")
++
++    with watch_binding(owner, entry) as changes:
++        resolve_neighbor(owner, entry)
++        events.settle()
++    assert (0, NEIGH_ADD, 0) in changes, changes
++
++    if ordering == "hold":
++        assert (0, NEIGH_ADD, NUD_PERMANENT) in changes, changes
++        assert not kernel_binding_mismatch(
++            owner, entry, "PERMANENT", extern_learn=True, pinned=True
++        )
++        assert events.status(entry, "PERMANENT")["timerState"] == "down-peering"
++        if events.family == "ipv4":
++            with check_probe(owner, entry):
++                control(owner, f"stale-failed {entry[0]}")
++                events.settle()
++    elif queued_probe:
++        events.status(entry, "INCOMPLETE")
++        if ordering == "probe-queued-failed":
++            with observe_failure(owner, entry):
++                events.arp(owner, entry, "failed")
++                events.settle()
++            assert l3mh._local_rt2_version(owner, entry[0]) == version
++        control(owner, "release before")
++        events.settle()
++        assert not kernel_binding_mismatch(owner, entry, "PROBE", extern_learn=False)
++        assert l3mh._local_rt2_version(owner, entry[0]) == version
++        return
++    else:
++        control(owner, "held after")
++        events.status(entry, "INCOMPLETE")
++        if ordering == "expiry":
++            control(owner, f"immediate-expiry {entry[0]}")
++            events.settle()
++            events.status(entry)
++            assert not events.route(owner, entry)
++            control(owner, "release after")
++            events.settle()
++            events.status(entry)
++            assert not events.route(owner, entry)
++            return
++        if ordering == "peer-takeover":
++            events.learn(peer, entry)
++            events.settle()
++            detail = events.status(entry, "PERMANENT")
++            assert detail["l3mhState"] == "peer-sync-protected", detail
++            with check_probe(owner, entry):
++                control(owner, "release after")
++                events.settle()
++            assert not events.route(owner, entry)
++            assert events.route(peer, entry, owner)
++            return
++
++    assert l3mh._local_rt2_version(owner, entry[0]) == version
++    events.flap("up")
++    if ordering == "port-up":
++        detail = events.status(entry, "INCOMPLETE")
++        assert detail["l3mhState"] == "validation-pending", detail
++        assert detail["timerState"] == "inactive", detail
++        assert l3mh._local_rt2_version(owner, entry[0]) == version
++        control(owner, "release after")
++        events.settle()
++    assert not kernel_binding_mismatch(owner, entry, "PROBE", extern_learn=False)
++    assert l3mh._local_rt2_version(owner, entry[0]) == version
++
++
++@pytest.mark.parametrize("new_owner", ("local", "expired", "peer"))
++def test_late_retained_repair_preserves_current_neighbor(events, new_owner):
++    owner, peer, other = events.leaves
++    owner.vtysh_cmd(
++        f"configure terminal\ninterface {PORT}\n no {PROTECTION}", raises=True
++    )
++    entry = events.binding(172)
++    events.learn(owner, entry)
++    events.settle()
++    events.flap("down")
++    assert events.status(entry, "PERMANENT")["l3mhState"] == "handoff-wait"
++
++    control(owner, f"arm before-repair {entry[0]}")
++    resolve_neighbor(owner, entry)
++    events.settle()
++    control(owner, "held before")
++    events.status(entry, "INCOMPLETE")
++
++    if new_owner == "local":
++        for leaf in (peer, other):
++            events.arp(leaf, entry, "failed")
++        events.settle()
++        control(owner, f"arm after-read {entry[0]}")
++        with observe_failure(owner, entry):
++            events.arp(owner, entry, "failed")
++            events.settle()
++        control(owner, "held after")
++
++        with watch_binding(owner, entry) as changes:
++            events.flap("up")
++            assert events.status(entry, "FAILED")["l3mhState"] == "validation-pending"
++            send_arp(owner, entry, "host1-eth0")
++            events.settle()
++            l3mh._relearn_local_fdb(owner, entry[1], leaves=events.leaves)
++            assert events.status(entry, "REACHABLE")["l3mhState"] == "local-dynamic"
++            control(owner, "release after")
++            events.settle()
++            for leaf in (peer, other):
++                events.status(entry, "PERMANENT", leaf)
++            assert events.route(owner, entry)
++            version = l3mh._local_rt2_version(owner, entry[0])
++            assert version is not None
++            control(owner, "release before")
++            events.settle()
++        assert (0, NEIGH_ADD, NUD_PROBE) not in changes, changes
++        assert not kernel_binding_mismatch(owner, entry, "STALE", extern_learn=False)
++        assert l3mh._local_rt2_version(owner, entry[0]) == version
++        return
++
++    if new_owner == "expired":
++        control(owner, f"immediate-expiry {entry[0]}")
++        events.settle()
++        events.status(entry)
++    else:
++        replacement = events.binding(172, "02:00:00:00:07:40")
++        events.learn(peer, replacement)
++        events.settle()
++        detail = events.status(replacement, "PERMANENT")
++        assert detail["l3mhState"] == "peer-sync-protected", detail
++
++    control(owner, "release before")
++    events.settle()
++    assert not events.route(owner, entry)
++    if new_owner == "expired":
++        events.status(entry)
++    else:
++        events.status(replacement, "PERMANENT")
++        assert events.route(peer, replacement, owner)
++
++
++def test_failure_after_port_up_probe_execution_is_applied_on_completion(events):
++    owner = events.owner
++    entry = events.binding(171)
++    events.learn(owner, entry)
++    events.settle()
++    events.flap("down")
++    control(owner, f"arm after-probe {entry[0]}")
++    events.flap("up")
++    control(owner, "held-existing-only after")
++    events.status(entry, "PROBE")
++    with observe_failure(owner, entry):
++        events.arp(owner, entry, "failed")
++        events.settle()
++    assert events.route(owner, entry)
++    control(owner, "release after")
++    events.settle()
++    assert not events.route(owner, entry)
 +
 +
 +@pytest.mark.parametrize("events", ("ipv4", "ipv6"), indirect=True)
@@ -7074,10 +7277,10 @@ index 0000000000..2088eb96fa
 +    operations[sys.argv[1]](*sys.argv[2:])
 diff --git a/tests/topotests/lib/l3mh_netlink.py b/tests/topotests/lib/l3mh_netlink.py
 new file mode 100644
-index 0000000000..cf94bf3dda
+index 0000000000..bc6d18d9bd
 --- /dev/null
 +++ b/tests/topotests/lib/l3mh_netlink.py
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,210 @@
 +# SPDX-License-Identifier: ISC
 +# Copyright (c) 2026 Cisco Systems, Inc.
 +
@@ -7093,6 +7296,36 @@ index 0000000000..cf94bf3dda
 +NUD_PROBE, NUD_FAILED = 0x10, 0x20
 +NUD_NOARP, NUD_PERMANENT = 0x40, 0x80
 +FDB_STATIC = NUD_NOARP | NUD_PERMANENT
++
++
++def resolve_neighbor(leaf, entry):
++    """Replay nbrmgrd's NTF_USE request through the leaf's netlink socket."""
++    ip, _, vlan = entry
++    leaf.cmd_raises(
++        [sys.executable, str(Path(__file__).resolve()), "resolve", ip, f"vlan{vlan}"]
++    )
++
++
++def _resolve_neighbor(ip, interface):
++    family = socket.AF_INET6 if ":" in ip else socket.AF_INET
++    address = socket.inet_pton(family, ip)
++    # ndmsg with NUD_DELAY, NTF_USE and RTN_UNICAST, followed by NDA_DST.
++    body = struct.pack(
++        "=BBHiHBB", family, 0, 0, socket.if_nametoindex(interface), 8, 1, 1
++    )
++    body += struct.pack("=HH", 4 + len(address), 1) + address
++    # NLM_F_REQUEST | NLM_F_ACK | NLM_F_CREATE | NLM_F_REPLACE.
++    request = struct.pack("=IHHII", 16 + len(body), NEIGH_ADD, 0x505, 1, 0) + body
++    with socket.socket(
++        socket.AF_NETLINK, socket.SOCK_RAW, socket.NETLINK_ROUTE
++    ) as netlink:
++        netlink.bind((0, 0))
++        netlink.settimeout(5)
++        netlink.sendto(request, (0, 0))
++        reply = netlink.recv(65536)
++    _, kind, _, sequence, _ = struct.unpack_from("=IHHII", reply)
++    (error,) = struct.unpack_from("=i", reply, 16)
++    assert (kind, sequence, error) == (2, 1, 0), (kind, sequence, error)
 +
 +
 +def _read_binding_events(interface, port, ip, mac, vlan, *probe):
@@ -7254,7 +7487,10 @@ index 0000000000..cf94bf3dda
 +
 +
 +if __name__ == "__main__":
-+    _read_binding_events(*sys.argv[1:])
++    if sys.argv[1] == "resolve":
++        _resolve_neighbor(*sys.argv[2:])
++    else:
++        _read_binding_events(*sys.argv[1:])
 diff --git a/tests/topotests/lib/linux.py b/tests/topotests/lib/linux.py
 new file mode 100644
 index 0000000000..16186fa65a
