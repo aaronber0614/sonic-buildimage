@@ -266,7 +266,6 @@
                 {
                     "vrf_name": "default",
                     "afi_safi": "ipv4_unicast",
-                    "advertise-all-vni": "true",
                     "advertise-all-vni-l3vni-neigh": "true"
                 }
                 ]
